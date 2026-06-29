@@ -3,8 +3,12 @@
 ## Status
 - [x] Passo 1 — Esqueleto + ambiente virtual (Django 5.2, config/, git, .gitignore)
 - [x] Passo 2 — Usuário customizado (accounts.User, AUTH_USER_MODEL, 1ª migração, superuser)
-- [ ] Passo 3 — Configurações em camadas (base/dev/prod) + variáveis de ambiente  ← próximo
-- [ ] Passo 4 — PostgreSQL local
+- [x] Passo 3 — Configurações em camadas (base/dev/prod) + variáveis de ambiente
+      - config/settings/{base,development,production}.py
+      - Secrets via python-decouple (.env local, nunca versionado)
+      - .env.example como documentação das variáveis necessárias
+      - git identity configurada; repositório privado criado em github.com/antonywilms/quizlive
+- [ ] Passo 4 — PostgreSQL local  ← próximo
 - [ ] Passo 5 — Channels + Redis + ASGI (tempo real)
 - [ ] Passo 6 — Deploy no Railway com publicação automática
 
