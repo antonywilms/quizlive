@@ -21,7 +21,13 @@
       - asgi.py roteia HTTP → Django e WebSocket → Channels
       - App games/ criado com EchoConsumer e routing WebSocket (/ws/echo/)
       - Teste de WebSocket no browser confirmou comunicação ponta a ponta
-- [ ] Passo 6 — Deploy no Railway com publicação automática  ← próximo
+- [~] Passo 6 — Deploy no Railway com publicação automática (configurado, deploy adiado)
+      - railway.toml: build (collectstatic) + start (migrate + daphne) configurados
+      - production.py usa DATABASE_URL e REDIS_URL injetados pelo Railway
+      - whitenoise para arquivos estáticos; dj-database-url para URL do banco
+      - .python-version: 3.13 (Python 3.14 ainda não suportado pelo Railway)
+      - Para ativar: criar projeto no Railway, adicionar PostgreSQL + Redis,
+        setar DJANGO_SETTINGS_MODULE, SECRET_KEY e ALLOWED_HOSTS no painel
 
 ## Modelo de dados (planejado)
 Três naturezas:
