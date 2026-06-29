@@ -14,8 +14,14 @@
       - psycopg[binary] 3.x como driver Python
       - development.py lendo credenciais do .env (mesmo padrão do production.py)
       - Migrações aplicadas; superusuário admin criado
-- [ ] Passo 5 — Channels + Redis + ASGI (tempo real)  ← próximo
-- [ ] Passo 6 — Deploy no Railway com publicação automática
+- [x] Passo 5 — Channels + Redis + ASGI (tempo real)
+      - Memurai (Redis-compatível) instalado localmente na porta 6379
+      - channels[daphne] + channels-redis instalados
+      - ASGI_APPLICATION configurado; runserver agora usa Daphne
+      - asgi.py roteia HTTP → Django e WebSocket → Channels
+      - App games/ criado com EchoConsumer e routing WebSocket (/ws/echo/)
+      - Teste de WebSocket no browser confirmou comunicação ponta a ponta
+- [ ] Passo 6 — Deploy no Railway com publicação automática  ← próximo
 
 ## Modelo de dados (planejado)
 Três naturezas:
