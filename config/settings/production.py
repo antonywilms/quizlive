@@ -1,19 +1,32 @@
 from .base import *
 from decouple import config
+import dj_database_url
 
 SECRET_KEY = config('SECRET_KEY')
 DEBUG = False
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', cast=lambda v: [s.strip() for s in v.split(',')])
 
+# Railway injeta DATABASE_URL automaticamente ao adicionar PostgreSQL
 DATABASES = {
+    'default': dj_database_url.config(env='DATABASE_URL', conn_max_age=600)
+}
+
+# Railway injeta REDIS_URL automaticamente ao adicionar Redis
+REDIS_URL = config('REDIS_URL')
+
+CHANNEL_LAYERS = {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': config('DB_NAME'),
-        'USER': config('DB_USER'),
-        'PASSWORD': config('DB_PASSWORD'),
-        'HOST': config('DB_HOST'),
-        'PORT': config('DB_PORT', default='5432'),
-    }
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            'hosts': [REDIS_URL],
+        },
+    },
+}
+
+STORAGES = {
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
 }
 
 SECURE_SSL_REDIRECT = True
