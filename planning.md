@@ -8,8 +8,13 @@
       - Secrets via python-decouple (.env local, nunca versionado)
       - .env.example como documentação das variáveis necessárias
       - git identity configurada; repositório privado criado em github.com/antonywilms/quizlive
-- [ ] Passo 4 — PostgreSQL local  ← próximo
-- [ ] Passo 5 — Channels + Redis + ASGI (tempo real)
+- [x] Passo 4 — PostgreSQL local
+      - PostgreSQL 17 instalado localmente (porta 5432)
+      - Banco quizlive + usuário quizlive_user criados
+      - psycopg[binary] 3.x como driver Python
+      - development.py lendo credenciais do .env (mesmo padrão do production.py)
+      - Migrações aplicadas; superusuário admin criado
+- [ ] Passo 5 — Channels + Redis + ASGI (tempo real)  ← próximo
 - [ ] Passo 6 — Deploy no Railway com publicação automática
 
 ## Modelo de dados (planejado)
