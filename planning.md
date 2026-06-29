@@ -1,6 +1,6 @@
 # QuizLive — Roteiro e decisões
 
-## Status
+## Status — Fundação (concluída)
 - [x] Passo 1 — Esqueleto + ambiente virtual (Django 5.2, config/, git, .gitignore)
 - [x] Passo 2 — Usuário customizado (accounts.User, AUTH_USER_MODEL, 1ª migração, superuser)
 - [x] Passo 3 — Configurações em camadas (base/dev/prod) + variáveis de ambiente
@@ -21,13 +21,84 @@
       - asgi.py roteia HTTP → Django e WebSocket → Channels
       - App games/ criado com EchoConsumer e routing WebSocket (/ws/echo/)
       - Teste de WebSocket no browser confirmou comunicação ponta a ponta
-- [~] Passo 6 — Deploy no Railway com publicação automática (configurado, deploy adiado)
+- [~] Passo 6 — Deploy no Railway (configurado, deploy adiado até produto funcionar)
       - railway.toml: build (collectstatic) + start (migrate + daphne) configurados
       - production.py usa DATABASE_URL e REDIS_URL injetados pelo Railway
       - whitenoise para arquivos estáticos; dj-database-url para URL do banco
       - .python-version: 3.13 (Python 3.14 ainda não suportado pelo Railway)
       - Para ativar: criar projeto no Railway, adicionar PostgreSQL + Redis,
         setar DJANGO_SETTINGS_MODULE, SECRET_KEY e ALLOWED_HOSTS no painel
+
+## Status — Produto (a construir)
+
+- [ ] Passo 7 — App `quizzes`: modelos de autoria  ← próximo
+      Criar o app quizzes/ com os modelos permanentes do banco:
+      - Quiz: título, descrição, criado_por (FK User), criado_em, ativo
+      - Question: quiz (FK), enunciado, imagem (opcional), ordem, tempo_limite
+      - AnswerOption: question (FK), texto, is_correct
+      - Registrar no admin para poder criar quizzes manualmente
+      - Migração
+
+- [ ] Passo 8 — Interface de gestão de quizzes (UI do host)
+      UI para o host criar e editar seus quizzes:
+      - Template base com Tailwind CSS (via CDN por enquanto)
+      - Dashboard: lista de quizzes do host
+      - Criar/editar quiz (título, descrição)
+      - Criar/editar perguntas e alternativas inline
+      - Login/logout com a auth nativa do Django (sem allauth)
+
+- [ ] Passo 9 — Modelos de sessão de jogo (games/)
+      Modelos que registram o histórico das partidas:
+      - GameSession: quiz (FK), host (FK), pin (único, 6 dígitos), status
+        (waiting/active/finished), quiz_snapshot (JSONField — foto do quiz
+        no início da partida), iniciada_em, encerrada_em
+      - Participant: session (FK), apelido, pontuação, posição_final
+      - Response: participant (FK), índice_pergunta, índice_resposta,
+        is_correct, tempo_resposta_ms, pontos
+      - Geração de PIN único (6 dígitos, verificar colisão no banco)
+      - Migração
+
+- [ ] Passo 10 — Sala de espera via WebSocket (substituir EchoConsumer)
+      Primeira parte do jogo ao vivo:
+      - Host cria partida → GameSession gravada → PIN exibido na tela
+      - Tela do jogador: campo PIN + apelido → entra na sala
+      - GameConsumer substitui EchoConsumer:
+        - grupo Redis por PIN (ex: game_XXXXXX)
+        - host e jogadores na mesma sala
+      - Ao entrar, host recebe push com lista atualizada de jogadores
+      - Botão "Iniciar jogo" liberado quando há pelo menos 1 jogador
+
+- [ ] Passo 11 — Loop do jogo (WebSocket + Redis)
+      O coração do tempo real:
+      - Estado ao vivo no Redis: pergunta atual, quem respondeu, placar, cronômetro
+      - Host clica "Iniciar" → servidor empurra pergunta 1 para todos
+      - Jogador responde → servidor valida, calcula pontos (acerto × velocidade),
+        atualiza placar no Redis, registra que esse jogador já respondeu
+      - Quando todos responderam (ou tempo esgotou) → servidor empurra
+        resultado (resposta certa + placar parcial) para todos
+      - Host clica "Próxima" → repete o loop
+      - Última pergunta → servidor encerra a sessão (ver Passo 12)
+
+- [ ] Passo 12 — Fim de jogo e histórico
+      Encerramento limpo da partida:
+      - Ao encerrar: gravar GameSession/Participant/Response no Postgres
+      - Limpar estado do Redis para aquele PIN
+      - Tela de ranking final empurrada via WebSocket para todos
+      - Página de histórico do host: lista de partidas passadas com ranking
+      - Página de estatísticas por partida: acertos por pergunta, pontuação
+
+- [ ] Passo 13 — Polimento e UX
+      Fechar as pontas antes do deploy:
+      - Responsividade (mobile para jogadores, desktop para host)
+      - Tratamento de desconexão (jogador que cai da sala)
+      - Validações e mensagens de erro amigáveis
+      - collectstatic testado localmente
+
+- [ ] Passo 14 — Deploy no Railway
+      Ativar a configuração já preparada no Passo 6:
+      - Criar projeto Railway, adicionar PostgreSQL + Redis
+      - Configurar variáveis de ambiente no painel
+      - Primeiro push → verificar que funciona end-to-end em produção
 
 ## Modelo de dados (planejado)
 Três naturezas:
