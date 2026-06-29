@@ -31,15 +31,15 @@
 
 ## Status — Produto (a construir)
 
-- [ ] Passo 7 — App `quizzes`: modelos de autoria  ← próximo
-      Criar o app quizzes/ com os modelos permanentes do banco:
-      - Quiz: título, descrição, criado_por (FK User), criado_em, ativo
-      - Question: quiz (FK), enunciado, imagem (opcional), ordem, tempo_limite
-      - AnswerOption: question (FK), texto, is_correct
-      - Registrar no admin para poder criar quizzes manualmente
-      - Migração
+- [x] Passo 7 — App `quizzes`: modelos de autoria
+      - Quiz: título, descrição, criado_por (FK User), criado_em, is_active
+      - Question: enunciado, imagem (opcional), ordem, time_limit (inteiro livre em segundos)
+      - AnswerOption: texto, is_correct
+      - Admin com inlines (perguntas dentro do quiz, opções dentro da pergunta)
+      - Pillow instalado para ImageField; MEDIA_URL/MEDIA_ROOT configurados
+      - Migração aplicada
 
-- [ ] Passo 8 — Interface de gestão de quizzes (UI do host)
+- [ ] Passo 8 — Interface de gestão de quizzes (UI do host)  ← próximo
       UI para o host criar e editar seus quizzes:
       - Template base com Tailwind CSS (via CDN por enquanto)
       - Dashboard: lista de quizzes do host
