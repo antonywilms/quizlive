@@ -100,6 +100,46 @@
       - Configurar variáveis de ambiente no painel
       - Primeiro push → verificar que funciona end-to-end em produção
 
+## Design e UI
+
+### Referência visual
+Monday.com — interface limpa e profissional, fundo claro, tipografia forte,
+cor primária roxa/violeta, cards com sombra suave, muito espaço em branco.
+
+### Stack de UI
+- **Tailwind CSS** via CDN (sem build step por enquanto)
+- **DaisyUI** por cima do Tailwind — tema customizado com a paleta Monday
+- **HTMX** para interações sem page reload na gestão (listas, formulários)
+- **Alpine.js** para estado local leve (abrir/fechar modais, tabs)
+- **JS puro** para a tela do jogo ao vivo (WebSocket, cronômetro, animações)
+
+### Paleta de cores (tema DaisyUI customizado)
+- Primary: #6C5FC7 (roxo Monday)
+- Primary-focus: #5B4DB5
+- Base-100: #FFFFFF (fundo)
+- Base-200: #F5F6F8 (fundo de cards/sidebar)
+- Base-300: #E6E9EF (bordas)
+- Neutral: #323338 (texto principal)
+- Accent: #00C875 (verde — acerto/sucesso)
+- Error: #E2445C (vermelho — erro/errado)
+
+### Tipografia
+- **Inter** (Google Fonts) — mesma fonte do Monday.com
+- Headings em font-bold, texto em font-medium
+
+### Duas "faces" da UI
+1. **Gestão (host logado)**: Monday-style puro — sidebar, cards, tabelas,
+   formulários inline com HTMX. Parece um SaaS profissional.
+2. **Jogo ao vivo (host projetando + jogadores no celular)**: mesma paleta,
+   mas elementos maiores, contraste elevado, animações de entrada para as
+   opções de resposta. Legível em projetor e em tela pequena.
+
+### Ícones
+- **Heroicons** (via CDN) — mesmos ícones usados pelo Tailwind UI, estilo
+  outline, combinam com a estética Monday.
+
+---
+
 ## Modelo de dados (planejado)
 Três naturezas:
 1. Autoria (permanente): User, Quiz, Question, AnswerOption.
