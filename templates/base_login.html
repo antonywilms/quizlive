@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="quizlive">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}QuizLive{% endblock %}</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
+    }
+  </script>
+
+  <style>
+    [data-theme="quizlive"] {
+      --color-primary: oklch(47.4% 0.152 281.6);
+      --color-primary-content: oklch(100% 0 0);
+      --color-secondary: oklch(73.2% 0.2 156.7);
+      --color-accent: oklch(56.8% 0.21 22.4);
+      --color-base-100: oklch(100% 0 0);
+      --color-base-200: oklch(96.6% 0.006 264.5);
+      --color-base-300: oklch(91.8% 0.012 264.5);
+      --color-neutral: oklch(26.5% 0.012 264.5);
+    }
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+
+<body class="bg-base-200 min-h-screen flex items-center justify-center p-4">
+  {% block content %}{% endblock %}
+</body>
+</html>

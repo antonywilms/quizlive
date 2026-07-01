@@ -1,0 +1,62 @@
+{% extends "base_login.html" %}
+
+{% block title %}Entrar — QuizLive{% endblock %}
+
+{% block content %}
+<div class="card w-full max-w-sm bg-base-100 shadow-lg">
+  <div class="card-body gap-5">
+
+    <!-- Logo / título -->
+    <div class="text-center">
+      <h1 class="text-2xl font-bold text-primary">QuizLive</h1>
+      <p class="text-sm text-neutral/60 mt-1">Entre na sua conta</p>
+    </div>
+
+    <!-- Erros gerais (credenciais inválidas) -->
+    {% if form.non_field_errors %}
+      <div class="alert alert-error text-sm">
+        {{ form.non_field_errors.0 }}
+      </div>
+    {% endif %}
+
+    <form method="post" class="flex flex-col gap-4">
+      {% csrf_token %}
+
+      <!-- E-mail / usuário -->
+      <div class="form-control gap-1">
+        <label class="label py-0" for="{{ form.username.id_for_label }}">
+          <span class="label-text font-medium">E-mail</span>
+        </label>
+        <input
+          type="text"
+          id="{{ form.username.id_for_label }}"
+          name="{{ form.username.html_name }}"
+          value="{{ form.username.value|default_if_none:'' }}"
+          placeholder="seu@email.com"
+          class="input input-bordered w-full {% if form.username.errors %}input-error{% endif %}"
+          autofocus
+        >
+      </div>
+
+      <!-- Senha -->
+      <div class="form-control gap-1">
+        <label class="label py-0" for="{{ form.password.id_for_label }}">
+          <span class="label-text font-medium">Senha</span>
+        </label>
+        <input
+          type="password"
+          id="{{ form.password.id_for_label }}"
+          name="{{ form.password.html_name }}"
+          placeholder="••••••••"
+          class="input input-bordered w-full {% if form.password.errors %}input-error{% endif %}"
+        >
+      </div>
+
+      <button type="submit" class="btn btn-primary w-full mt-1">
+        Entrar
+      </button>
+    </form>
+
+  </div>
+</div>
+{% endblock %}
