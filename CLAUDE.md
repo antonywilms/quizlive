@@ -35,8 +35,9 @@ participantes entram por PIN e jogam em tempo real.
 ## Estrutura
 - config/ — settings, urls, asgi, wsgi (a "fiação"; ASGI por causa do Channels).
 - accounts/ — modelo de usuário customizado (accounts.User).
-- quizzes/ — quizzes, perguntas, respostas (a criar).
-- games/ — partidas, participantes, respostas + consumers WebSocket (a criar).
+- quizzes/ — modelos Quiz/Question/AnswerOption, views, URLs, templates de gestão.
+- games/ — partidas, participantes, respostas + consumers WebSocket (em construção).
+- templates/ — base.html (sidebar), base_login.html (centrado), registration/login.html.
 
 ## Convenções e decisões firmes
 - Usuário customizado desde o dia 1: accounts.User + AUTH_USER_MODEL.

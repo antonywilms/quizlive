@@ -39,13 +39,17 @@
       - Pillow instalado para ImageField; MEDIA_URL/MEDIA_ROOT configurados
       - Migração aplicada
 
-- [ ] Passo 8 — Interface de gestão de quizzes (UI do host)  ← próximo
-      UI para o host criar e editar seus quizzes:
-      - Template base com Tailwind CSS (via CDN por enquanto)
-      - Dashboard: lista de quizzes do host
-      - Criar/editar quiz (título, descrição)
-      - Criar/editar perguntas e alternativas inline
-      - Login/logout com a auth nativa do Django (sem allauth)
+- [ ] Passo 8 — Interface de gestão de quizzes (UI do host)
+      - [x] 8.1 — Template base + login/logout
+            - templates/base.html: layout drawer com sidebar (DaisyUI, paleta Monday)
+            - templates/base_login.html: layout centralizado para tela de login
+            - templates/registration/login.html: formulário de login
+            - config/settings/base.py: DIRS, LOGIN_URL, LOGIN/LOGOUT_REDIRECT_URL
+            - config/urls.py: django.contrib.auth.urls + quizzes.urls (namespace)
+            - quizzes/urls.py e views.py: QuizListView com LoginRequiredMixin
+      - [ ] 8.2 — Dashboard: lista de quizzes do host  ← próximo
+      - [ ] 8.3 — Criar/editar quiz (título, descrição)
+      - [ ] 8.4 — Gerenciar perguntas e alternativas inline
 
 - [ ] Passo 9 — Modelos de sessão de jogo (games/)
       Modelos que registram o histórico das partidas:
