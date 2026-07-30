@@ -67,8 +67,20 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
             - config/settings/base.py: DIRS, LOGIN_URL, LOGIN/LOGOUT_REDIRECT_URL
             - config/urls.py: django.contrib.auth.urls + quizzes.urls (namespace)
             - quizzes/urls.py e views.py: QuizListView com LoginRequiredMixin
-      - [ ] 8.2 — Dashboard: lista de quizzes do host  ← próximo
-      - [ ] 8.3 — Criar/editar quiz (título, descrição)
+      - [x] 8.2 — Dashboard: lista de quizzes do host
+            - Quiz.cover (ImageField opcional, upload_to='quizzes/covers/') +
+              migração 0002_quiz_cover
+            - QuizListView: annotate(num_questions=Count('questions')) para evitar
+              N+1 na contagem; paginate_by = 12; order_by('-created_at') explícito
+              (o annotate cria GROUP BY, e aí QuerySet.ordered devolve False mesmo
+              com Meta.ordering — o paginador avisa se a ordem não é garantida)
+            - quiz_list.html: grid responsivo de cards com capa (ou a inicial do
+              título quando não há imagem), badge ativo/inativo, contagem de
+              perguntas, data, estado vazio e paginação
+            - Botão "Novo quiz" desabilitado até o 8.3
+            - Verificado: 200 na listagem, 4 queries na request (sem N+1),
+              paginação e 404 de página inexistente
+      - [ ] 8.3 — Criar/editar quiz (título, descrição)  ← próximo
       - [ ] 8.4 — Gerenciar perguntas e alternativas inline
 
 - [ ] Passo 9 — Modelos de sessão de jogo (games/)
@@ -192,6 +204,32 @@ Três naturezas:
 6. Host avança → repete.
 7. Última pergunta → grava GameSession/Participant/Response no Postgres → empurra
    ranking final.
+
+## Vindas do projeto antigo (a avaliar)
+
+Levantadas a partir do README do quiz anterior (feito à mão, sem Django genérico
+nem WebSocket). São features que o produto já teve, então já se provaram úteis —
+mas não estão encaixadas como passos porque ainda não foram decididas.
+
+- **Tags + busca por tag** nos quizzes. O antigo usava django-taggit e tinha busca
+  no dashboard e no histórico.
+- **Quiz privado/público.** Diferente do `is_active` que já existe.
+- **Tipo de pergunta explícito** (múltipla escolha vs. verdadeiro/falso). O
+  AnswerOption atual já expressa os dois, mas sem um campo de tipo a UI de autoria
+  não sabe qual formulário mostrar.
+- **Exportar resultados da partida em Excel.** Para treinamento de equipe de vendas
+  isso provavelmente é requisito de negócio (o gestor quer a planilha), não extra.
+- **Captura de contato do participante** (e-mail/telefone ao entrar no jogo). No
+  antigo era `TemporaryUser.email` e `phone_number`. Decisão de produto: num
+  contexto de corretores, é geração de lead.
+- **Comando `cleanup_media`** para apagar imagens órfãs. Já relevante: `Question.image`
+  e `Quiz.cover` acumulam arquivos que nada mais referencia.
+- **Página de perfil** e exclusão de conta.
+
+Descartado de propósito (era do antigo e não deve voltar):
+- Endpoint de backup que zipava o `db.sqlite3` e servia por HTTP ao superusuário —
+  entregava o banco inteiro por URL, e não faz sentido com Postgres gerenciado.
+- Atualizar produção copiando arquivos na mão. O `git push` → Railway substitui.
 
 ## Deixado para depois (de propósito)
 Cobrança/assinaturas, organizações/times, papéis e permissões, landing de vendas.
