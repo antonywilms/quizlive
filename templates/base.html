@@ -14,20 +14,71 @@
 
   <script>
     tailwind.config = {
+      // preflight DESLIGADO de propósito. O DaisyUI 5 embrulha tudo em
+      // @layer daisyui, e o Tailwind v3 emite CSS SEM layer — e pela spec de
+      // cascade layers, CSS sem layer sempre vence CSS em layer. O preflight
+      // define `border-width: 0` no seletor * e `background-color: transparent`
+      // em button, então ele apagava a borda e o fundo de todo componente do
+      // DaisyUI (btn-outline sem contorno, toggle invisível). O DaisyUI traz o
+      // próprio reset no @layer base dele, que é o par correto dos componentes.
+      corePlugins: { preflight: false },
       theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
     }
   </script>
 
   <style>
+    /* Só o que pertence à NOSSA paleta. Todo o resto (info, warning, raios,
+       tamanhos, --border, --depth) o DaisyUI já declara em :root — e como
+       <html> é o :root, aqueles valores valem mesmo com data-theme="quizlive".
+       Repetir criaria duas fontes de verdade sem ganho.
+       Os pares -content ficam porque aí o padrão do DaisyUI erraria: na paleta
+       Monday, secondary virou verde e accent virou vermelho, enquanto o -content
+       padrão dele é pensado para o rosa e o teal originais — o badge "Ativo"
+       sairia com texto rosa-claro sobre verde. */
     [data-theme="quizlive"] {
-      --color-primary: oklch(47.4% 0.152 281.6);
+      --color-primary: oklch(47.4% 0.152 281.6);   /* #6C5FC7 roxo */
       --color-primary-content: oklch(100% 0 0);
-      --color-secondary: oklch(73.2% 0.2 156.7);
-      --color-accent: oklch(56.8% 0.21 22.4);
-      --color-base-100: oklch(100% 0 0);
-      --color-base-200: oklch(96.6% 0.006 264.5);
-      --color-base-300: oklch(91.8% 0.012 264.5);
-      --color-neutral: oklch(26.5% 0.012 264.5);
+      --color-secondary: oklch(73.2% 0.2 156.7);   /* #00C875 verde */
+      --color-secondary-content: #FFFFFF;
+      --color-accent: oklch(56.8% 0.21 22.4);      /* #E2445C vermelho */
+      --color-accent-content: #FFFFFF;
+      --color-base-100: oklch(100% 0 0);           /* fundo */
+      --color-base-200: oklch(96.6% 0.006 264.5);  /* #F5F6F8 cards/sidebar */
+      --color-base-300: oklch(91.8% 0.012 264.5);  /* #E6E9EF bordas */
+      --color-base-content: #323338;               /* texto principal */
+      --color-neutral: oklch(26.5% 0.012 264.5);   /* #323338 */
+      --color-neutral-content: #FFFFFF;
+      --color-success: #00C875;                    /* acerto, no jogo */
+      --color-success-content: #FFFFFF;
+      --color-error: #E2445C;                      /* erro, no jogo */
+      --color-error-content: #FFFFFF;
+    }
+
+    /* O Tailwind não gera `lg:drawer-open`: drawer-open é classe do DaisyUI, e
+       aqui ele entra como CSS estático, não como plugin — então o Tailwind não
+       sabe que essa classe existe e a variante responsiva simplesmente não é
+       criada. Sem isto a sidebar nunca abre no desktop, e o botão hambúrguer
+       que a abriria é lg:hidden: ficava sem navegação e sem sair.
+       As declarações abaixo replicam o que o próprio .drawer-open do DaisyUI faz. */
+    @media (min-width: 1024px) {
+      .lg\:drawer-open > .drawer-side { overflow-y: auto; }
+      .lg\:drawer-open > .drawer-toggle { display: none; }
+      .lg\:drawer-open > .drawer-toggle ~ .drawer-side {
+        pointer-events: auto;
+        visibility: visible;
+        overscroll-behavior: auto;
+        opacity: 1;
+        width: auto;
+        display: block;
+        position: sticky;
+      }
+      .lg\:drawer-open > .drawer-toggle ~ .drawer-side > .drawer-overlay {
+        cursor: default;
+        background-color: #0000;
+      }
+      .lg\:drawer-open > .drawer-toggle ~ .drawer-side > :not(.drawer-overlay) {
+        translate: 0%;
+      }
     }
     body { font-family: 'Inter', sans-serif; }
   </style>
@@ -117,6 +168,8 @@
       </aside>
     </div>
   </div>
+
+  {% block extra_body %}{% endblock %}
 
 </body>
 </html>

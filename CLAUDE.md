@@ -62,6 +62,49 @@ participantes entram por PIN e jogam em tempo real.
 - Configuração em camadas (base/desenvolvimento/produção) + variáveis de
   ambiente. Nunca editar DEBUG na mão; segredos só em .env, nunca versionados.
 - Django fixado em 5.2.* (LTS).
+- Comentário em template: a forma curta com cerquilha só funciona em UMA linha.
+  O tokenizer do Django usa `({%.*?%}|{{.*?}}|{#.*?#})` sem DOTALL, então em
+  várias linhas ela não é reconhecida e VAZA como texto na página. Para
+  multi-linha, usar sempre `{% comment %}` / `{% endcomment %}`.
+  Isso já causou um bug real: um comentário multi-linha continha a palavra
+  `<dialog>`, o navegador leu como tag de verdade, e os modais de exclusão
+  ficaram aninhados num dialog fantasma sem `open` (display:none) — o modal não
+  aparecia e a página ficava inerte, parecendo travada.
+  Toda verificação de template deve checar que `{#`, `{%` e `{{` NÃO aparecem no
+  HTML renderizado, não só que o conteúdo esperado aparece.
+- Tailwind v3 + DaisyUI 5 (a combinação atual) tem UM atrito central, e vale
+  conhecê-lo porque ele já causou dois bugs:
+  1. O DaisyUI 5 embrulha tudo em `@layer daisyui`; o Tailwind v3 do Play CDN
+     emite CSS SEM layer. Pela spec de cascade layers, CSS sem layer sempre vence
+     CSS em layer, independente de especificidade. O preflight do Tailwind define
+     `border-width: 0` no `*` e `background-color: transparent` em `button`, e
+     portanto apagava a borda e o fundo de TODO componente do DaisyUI —
+     `btn-outline` sem contorno, toggle invisível (a forma dele vem só de
+     `border: var(--border) solid currentColor`). Consertado com
+     `corePlugins: { preflight: false }`: o DaisyUI traz o próprio reset no
+     `@layer base` dele, que é o par correto dos componentes.
+  2. Variantes responsivas de classes do DaisyUI (`lg:drawer-open`) NÃO existem,
+     porque o DaisyUI entra como CSS estático e não como plugin — o Tailwind não
+     sabe que a classe existe e não gera a variante. `lg:drawer-open` está
+     declarada à mão no base.html. Se usar outra variante responsiva de classe
+     DaisyUI, ela também precisará ser escrita à mão.
+  Cuidado ao diagnosticar: o tema light do DaisyUI é declarado em `:root`, e como
+  `<html>` É o `:root`, todos os tokens existem mesmo com `data-theme="quizlive"`.
+  Então o bloco em base.html declara SÓ o que é da paleta Monday, não os 29
+  tokens. Os pares `-content` de secondary e accent são obrigatórios ali: eles
+  foram remapeados para verde e vermelho, e o padrão do DaisyUI é rosa/teal.
+- Verificação de UI: existe Edge nesta máquina, então dá para renderizar a página
+  com o test Client, salvar o HTML e tirar screenshot headless
+  (`msedge --headless --disable-gpu --no-sandbox --screenshot=x.png
+  --window-size=L,A --virtual-time-budget=9000 file:///...`). Usar isso para
+  conferir CSS de verdade em vez de raciocinar no abstrato. Atenção: o headless
+  renderiza numa largura um pouco maior que a pedida e corta a imagem, então
+  "conteúdo cortado" no screenshot não é overflow — medir com
+  `scrollWidth` vs `clientWidth` antes de afirmar.
+- Botão com rótulo de texto nunca usa `btn-ghost` — vira texto solto e não parece
+  clicável. Ghost só para botão de ícone dentro de barra (hambúrguer, sair).
+  Ação primária: `btn-primary`. Secundária: `btn-outline`. Destrutiva:
+  `btn-error` (cheio) ou `btn-outline btn-error`.
 
 ## Comandos
 - Ativar ambiente (Windows): `C:\venvs\quizlive\Scripts\Activate.ps1`
