@@ -80,7 +80,31 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
             - Botão "Novo quiz" desabilitado até o 8.3
             - Verificado: 200 na listagem, 4 queries na request (sem N+1),
               paginação e 404 de página inexistente
-      - [ ] 8.3 — Criar/editar quiz (título, descrição)  ← próximo
+      - [x] 8.3 — Criar/editar/excluir quiz
+            - quizzes/forms.py: QuizForm (ModelForm) com title, description, cover,
+              is_active. created_by fica FORA do form de propósito — quem cria é
+              sempre o usuário logado, definido na view
+            - QuizCreateView / QuizUpdateView / QuizDeleteView + rotas novo/,
+              <pk>/editar/, <pk>/excluir/
+            - OwnerQuizMixin: get_queryset filtra por created_by. É a defesa
+              central — sem ela, trocar o id na URL editaria o quiz de outro host.
+              Filtrar no queryset devolve 404 em vez de 403, e assim não confirma
+              que aquele id existe
+            - Página cheia (não modal) para o formulário: o 8.4 vai crescer dentro
+              dela, o form ainda vai ganhar campos, e URL própria mantém o botão
+              voltar do navegador funcionando
+            - Modal só para confirmar exclusão, com <dialog> nativo (o navegador
+              cuida de overlay, foco e Esc; único JS é o showModal()).
+              quiz_confirm_delete.html existe como fallback para GET direto e para
+              o caso de JavaScript desligado
+            - base.html ganhou o bloco extra_body (scripts no fim do body)
+            - Preview local da capa antes do envio, via URL.createObjectURL
+            - Verificado: 32 checks de CRUD, validação, anônimo e isolamento entre
+              hosts (intruso recebe 404 em GET/POST de editar e excluir), mais 11
+              checks de upload — inclusive arquivo falso sendo rejeitado pelo Pillow
+      - [ ] 8.4 — Gerenciar perguntas e alternativas inline  ← próximo
+            Aqui o HTMX finalmente entra: adicionar/editar/remover pergunta sem
+            recarregar a página, dentro da página de edição do quiz do 8.3.
       - [ ] 8.4 — Gerenciar perguntas e alternativas inline
 
 - [ ] Passo 9 — Modelos de sessão de jogo (games/)

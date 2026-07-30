@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}
+  {% if form.instance.pk %}Editar {{ form.instance.title }}{% else %}Novo quiz{% endif %} — QuizLive
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  /* Texto do estado ao lado do toggle. Feito com CSS de irmão em vez de
+     JavaScript: o :checked do próprio input já carrega o estado, e assim o
+     rótulo continua correto se o formulário voltar preenchido depois de um erro
+     de validação, sem precisar de nenhum script. */
+  .estado-ativo { display: none; }
+  #campo-ativo:checked ~ .estado-inativo { display: none; }
+  #campo-ativo:checked ~ .estado-ativo { display: inline; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<a href="{% url 'quizzes:list' %}"
+   class="inline-flex items-center gap-1 text-sm text-neutral/60 hover:text-primary mb-4">
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+       stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+  </svg>
+  Voltar para Meus Quizzes
+</a>
+
+<h1 class="text-2xl font-bold text-neutral mb-6">
+  {% if form.instance.pk %}Editar quiz{% else %}Novo quiz{% endif %}
+</h1>
+
+{% comment %}
+enctype é obrigatório: sem ele o navegador não envia o arquivo da capa, e o
+upload falha silenciosamente — o formulário salva, só a imagem não chega.
+{% endcomment %}
+<form method="post" enctype="multipart/form-data" novalidate class="max-w-4xl">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-error mb-4">
+      {% for erro in form.non_field_errors %}<span>{{ erro }}</span>{% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="grid gap-6 lg:grid-cols-3">
+
+    {# ── Coluna principal ────────────────────────────────────────────────── #}
+    <div class="lg:col-span-2 card bg-base-100 border border-base-300 shadow-sm">
+      <div class="card-body gap-5">
+
+        <div class="form-control">
+          <label class="label" for="{{ form.title.id_for_label }}">
+            <span class="label-text font-medium">{{ form.title.label }}</span>
+          </label>
+          {{ form.title }}
+          {% for erro in form.title.errors %}
+            <span class="text-sm text-error mt-1">{{ erro }}</span>
+          {% endfor %}
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="{{ form.description.id_for_label }}">
+            <span class="label-text font-medium">{{ form.description.label }}</span>
+          </label>
+          {{ form.description }}
+          <span class="text-xs text-neutral/50 mt-1">{{ form.description.help_text }}</span>
+          {% for erro in form.description.errors %}
+            <span class="text-sm text-error mt-1">{{ erro }}</span>
+          {% endfor %}
+        </div>
+
+      </div>
+    </div>
+
+    {# ── Coluna lateral: capa e status ───────────────────────────────────── #}
+    <div class="card bg-base-100 border border-base-300 shadow-sm h-fit">
+      <div class="card-body gap-5">
+
+        <div class="form-control">
+          <label class="label" for="{{ form.cover.id_for_label }}">
+            <span class="label-text font-medium">{{ form.cover.label }}</span>
+          </label>
+
+          <div class="rounded-lg bg-base-200 h-36 mb-3 overflow-hidden flex items-center justify-center">
+            <img id="preview-capa"
+                 src="{% if form.instance.cover %}{{ form.instance.cover.url }}{% endif %}"
+                 alt="Preview da capa"
+                 class="w-full h-36 object-cover {% if not form.instance.cover %}hidden{% endif %}">
+            <span id="preview-vazio"
+                  class="text-xs text-neutral/40 {% if form.instance.cover %}hidden{% endif %}">
+              Sem capa
+            </span>
+          </div>
+
+          {{ form.cover }}
+          <span class="text-xs text-neutral/50 mt-1">{{ form.cover.help_text }}</span>
+          {% for erro in form.cover.errors %}
+            <span class="text-sm text-error mt-1">{{ erro }}</span>
+          {% endfor %}
+        </div>
+
+        <div class="form-control border-t border-base-300 pt-4">
+          <span class="label-text font-medium">{{ form.is_active.label }}</span>
+
+          <label class="flex items-center gap-3 cursor-pointer w-fit mt-2"
+                 for="{{ form.is_active.id_for_label }}">
+            {{ form.is_active }}
+            <span class="estado-inativo text-sm font-medium text-neutral/50">Inativo</span>
+            <span class="estado-ativo text-sm font-semibold text-primary">Ativo</span>
+          </label>
+
+          <span class="block text-xs text-neutral/50 mt-3">{{ form.is_active.help_text }}</span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  {# ── Ações ────────────────────────────────────────────────────────────── #}
+  <div class="flex justify-end gap-3 mt-6">
+    <a href="{% url 'quizzes:list' %}" class="btn btn-outline">Cancelar</a>
+    <button type="submit" class="btn btn-primary">
+      {% if form.instance.pk %}Salvar alterações{% else %}Criar quiz{% endif %}
+    </button>
+  </div>
+</form>
+
+{% endblock %}
+
+{% block extra_body %}
+<script>
+  // Preview local da capa: mostra a imagem escolhida antes de enviar, lendo o
+  // arquivo no proprio navegador. Nada sobe pro servidor aqui.
+  document.getElementById('campo-capa')?.addEventListener('change', function (evento) {
+    const arquivo = evento.target.files[0];
+    const img = document.getElementById('preview-capa');
+    const vazio = document.getElementById('preview-vazio');
+    if (!arquivo) return;
+    img.src = URL.createObjectURL(arquivo);
+    img.classList.remove('hidden');
+    vazio.classList.add('hidden');
+  });
+</script>
+{% endblock %}
