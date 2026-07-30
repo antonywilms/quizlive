@@ -9,18 +9,19 @@
       - .env.example como documentação das variáveis necessárias
       - git identity configurada; repositório privado criado em github.com/antonywilms/quizlive
 - [x] Passo 4 — PostgreSQL local
-      - PostgreSQL 17 instalado localmente (porta 5432)
+      - PostgreSQL 18.4 rodando localmente (porta 5432) — ver "Máquina atual"
       - Banco quizlive + usuário quizlive_user criados
       - psycopg[binary] 3.x como driver Python
       - development.py lendo credenciais do .env (mesmo padrão do production.py)
-      - Migrações aplicadas; superusuário admin criado
+      - Migrações aplicadas; superusuário criado
 - [x] Passo 5 — Channels + Redis + ASGI (tempo real)
-      - Memurai (Redis-compatível) instalado localmente na porta 6379
       - channels[daphne] + channels-redis instalados
       - ASGI_APPLICATION configurado; runserver agora usa Daphne
       - asgi.py roteia HTTP → Django e WebSocket → Channels
       - App games/ criado com EchoConsumer e routing WebSocket (/ws/echo/)
       - Teste de WebSocket no browser confirmou comunicação ponta a ponta
+      - NOTA: o EchoConsumer não usa channel layer (não faz group_add), então
+        funciona sem Redis. A dependência real de Redis começa no Passo 10.
 - [~] Passo 6 — Deploy no Railway (configurado, deploy adiado até produto funcionar)
       - railway.toml: build (collectstatic) + start (migrate + daphne) configurados
       - production.py usa DATABASE_URL e REDIS_URL injetados pelo Railway
@@ -28,6 +29,25 @@
       - .python-version: 3.13 (Python 3.14 ainda não suportado pelo Railway)
       - Para ativar: criar projeto no Railway, adicionar PostgreSQL + Redis,
         setar DJANGO_SETTINGS_MODULE, SECRET_KEY e ALLOWED_HOSTS no painel
+
+## Máquina atual (migração em 29/07/2026)
+
+Troca de computador. Nada de dados foi
+migrado (não havia nada importante — sem partidas nem usuários reais). O
+ambiente foi reconstruído do zero a partir do repositório.
+
+Regra deste ambiente: **nada que dependa de instalador ou de serviço do
+Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
+
+- Python 3.13 + venv em `C:\venvs\quizlive` (fora da pasta sincronizada, ver CLAUDE.md).
+- PostgreSQL 18.4 pelos binários .zip do EDB, sem instalador: binários em
+  `C:\pgsql`, cluster em `C:\pgdata`. Não é serviço — precisa `pg_ctl start`
+  a cada sessão. Autenticação trocada de trust para scram-sha-256.
+- Cluster criado com encoding UTF8, locale ICU pt-BR, timezone America/Sao_Paulo.
+- Banco recriado com `migrate` (a estrutura vive nas migrations versionadas, então
+  voltou idêntica — inclusive o accounts.User correto, sem tabela auth_user).
+- `.env` recriado com SECRET_KEY nova; superusuário novo criado.
+- **Redis/Memurai: NÃO instalado** (pendência, ver Passo 10).
 
 ## Status — Produto (a construir)
 
@@ -63,6 +83,14 @@
       - Migração
 
 - [ ] Passo 10 — Sala de espera via WebSocket (substituir EchoConsumer)
+      DECISÃO PENDENTE antes de começar: este passo é o primeiro que precisa de
+      channel layer de verdade (grupos por PIN), e esta máquina não tem Redis nem
+      pode instalar Memurai. Opções:
+        a) InMemoryChannelLayer em development.py — zero instalação, funciona em
+           processo único, suficiente pra desenvolver. Produção segue Redis.
+        b) Redis portátil ou em container, se aparecer um caminho que funcione aqui.
+      Recomendado: (a), mantendo production.py com RedisChannelLayer intacto.
+
       Primeira parte do jogo ao vivo:
       - Host cria partida → GameSession gravada → PIN exibido na tela
       - Tela do jogador: campo PIN + apelido → entra na sala
