@@ -139,12 +139,36 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
             - Verificado: 70 checks, incluindo reordenação, id de outro quiz
               ignorado, payload inválido (400) e a simulação de digitação
               criando a linha nova
-      - [ ] 8.4c — HTMX na edição inline  ← próximo
-            Excluir alternativa e pergunta na hora, sem recarregar a página, e
-            adicionar/editar pergunta sem sair da lista.
+      - [ ] 8.4c — HTMX na edição inline (adiado; a autoria já funciona)
+            - Excluir pergunta sem recarregar: simples, é só um POST e o card sai.
+            - Excluir alternativa: DECIDIDO fazer sumir da tela na hora e gravar
+              ao salvar, NÃO apagar no servidor imediatamente. Apagar de verdade
+              com o formset aberto deixaria INITIAL_FORMS desatualizado e o
+              Django acusaria dados adulterados ao salvar; daria para acertar na
+              mão, mas é estado duplicado entre tela e servidor à toa. Assim o
+              retorno é imediato e ainda dá para desistir antes de salvar.
       - [ ] 8.4 — Gerenciar perguntas e alternativas inline
 
-- [ ] Passo 9 — Modelos de sessão de jogo (games/)
+- [x] Passo 9 — Modelos de sessão de jogo (games/)
+      - GameSession, Participant, Response + migração 0001 do games
+      - `montar_snapshot(quiz)` congela o quiz em JSON no início da partida.
+        É o que torna o histórico imutável: editar ou apagar o quiz depois não
+        muda nem apaga o que já aconteceu
+      - Response aponta por ÍNDICE no snapshot, não por FK para Question. Com FK,
+        apagar uma pergunta levaria as respostas junto por cascade. Abre-se mão
+        da integridade referencial em troca de histórico que não depende de dados
+        ainda em edição — para registro histórico, é a troca certa
+      - GameSession.quiz usa SET_NULL pelo mesmo motivo
+      - PIN: índice único PARCIAL, só entre partidas em waiting/active. Único no
+        histórico inteiro esgotaria as 1 milhão de combinações com o tempo;
+        encerrada a partida, o PIN volta a ficar livre
+      - gerar_pin usa secrets, não random: PIN previsível deixaria estranhos
+        entrarem na partida
+      - Constraints: apelido único por partida, uma resposta por pergunta
+      - Admin com inlines para inspecionar partidas; snapshot é readonly
+      - Verificado: 27 checks, incluindo o snapshot sobrevivendo à edição e à
+        exclusão das perguntas e do quiz inteiro
+      (descrição original do passo, mantida para referência)
       Modelos que registram o histórico das partidas:
       - GameSession: quiz (FK), host (FK), pin (único, 6 dígitos), status
         (waiting/active/finished), quiz_snapshot (JSONField — foto do quiz

@@ -1,3 +1,171 @@
+import secrets
+
+from django.conf import settings
 from django.db import models
 
-# Create your models here.
+
+def montar_snapshot(quiz):
+    """Congela o quiz num dicionario, do jeito que ele esta AGORA.
+
+    E o que torna o historico imutavel: a partida guarda esta foto, entao editar
+    ou apagar o quiz depois nao muda nem apaga o que ja aconteceu.
+
+    O indice de cada pergunta e de cada alternativa nesta lista e o identificador
+    usado por Response — ver o comentario la.
+    """
+    return {
+        'quiz_id': quiz.pk,
+        'title': quiz.title,
+        'description': quiz.description,
+        'questions': [
+            {
+                'text': pergunta.text,
+                'image': pergunta.image.url if pergunta.image else None,
+                'time_limit': pergunta.time_limit,
+                'options': [
+                    {'text': opcao.text, 'is_correct': opcao.is_correct}
+                    for opcao in pergunta.options.all()
+                ],
+            }
+            for pergunta in quiz.questions.prefetch_related('options')
+        ],
+    }
+
+
+class GameSession(models.Model):
+    """Uma partida. Nasce quando o host abre a sala e morre quando ele encerra."""
+
+    class Status(models.TextChoices):
+        WAITING = 'waiting', 'Aguardando jogadores'
+        ACTIVE = 'active', 'Em andamento'
+        FINISHED = 'finished', 'Encerrada'
+
+    # Enquanto a partida esta num destes status, o PIN dela esta "em uso".
+    ABERTAS = [Status.WAITING, Status.ACTIVE]
+
+    # SET_NULL, nao CASCADE: apagar o quiz nao pode apagar as partidas que ja
+    # aconteceram. O que a partida precisa saber do quiz esta no snapshot.
+    quiz = models.ForeignKey(
+        'quizzes.Quiz',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='sessions',
+    )
+    host = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='game_sessions',
+    )
+    pin = models.CharField(max_length=6, db_index=True)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.WAITING
+    )
+    quiz_snapshot = models.JSONField()
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            # Indice unico PARCIAL: o PIN so precisa ser unico entre partidas
+            # abertas. Seis digitos dao 1 milhao de combinacoes; se fosse unico
+            # no historico inteiro, as colisoes cresceriam para sempre e um dia
+            # faltaria PIN. Encerrada a partida, o PIN volta a ficar livre.
+            models.UniqueConstraint(
+                fields=['pin'],
+                condition=models.Q(status__in=['waiting', 'active']),
+                name='pin_unico_entre_partidas_abertas',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.pin} — {self.quiz_snapshot.get("title", "?")}'
+
+    @classmethod
+    def gerar_pin(cls, tentativas=20):
+        """Sorteia um PIN de 6 digitos que nenhuma partida aberta esteja usando.
+
+        secrets em vez de random: o random do Python e previsivel a partir de
+        algumas saidas, e PIN adivinhavel deixaria estranhos entrarem na partida.
+        """
+        for _ in range(tentativas):
+            pin = f'{secrets.randbelow(1_000_000):06d}'
+            if not cls.objects.filter(pin=pin, status__in=cls.ABERTAS).exists():
+                return pin
+        raise RuntimeError('Nao consegui um PIN livre. Ha partidas abertas demais?')
+
+    @classmethod
+    def abrir(cls, quiz, host):
+        """Cria a partida ja com PIN e com a foto do quiz."""
+        return cls.objects.create(
+            quiz=quiz,
+            host=host,
+            pin=cls.gerar_pin(),
+            quiz_snapshot=montar_snapshot(quiz),
+        )
+
+    @property
+    def perguntas(self):
+        return self.quiz_snapshot.get('questions', [])
+
+
+class Participant(models.Model):
+    """Quem entrou na partida pelo PIN. Nao e usuario do sistema, so um apelido."""
+
+    session = models.ForeignKey(
+        GameSession, on_delete=models.CASCADE, related_name='participants'
+    )
+    nickname = models.CharField(max_length=20)
+    score = models.PositiveIntegerField(default=0)
+    # Preenchida so no fim, quando o ranking fecha.
+    final_position = models.PositiveIntegerField(null=True, blank=True)
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-score', 'joined_at']
+        constraints = [
+            # Dois "Joao" na mesma sala tornariam o placar ilegivel. Em partidas
+            # diferentes, o mesmo apelido pode se repetir a vontade.
+            models.UniqueConstraint(
+                fields=['session', 'nickname'],
+                name='apelido_unico_por_partida',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.nickname} ({self.score} pts)'
+
+
+class Response(models.Model):
+    """O que um participante respondeu numa pergunta."""
+
+    participant = models.ForeignKey(
+        Participant, on_delete=models.CASCADE, related_name='responses'
+    )
+    # Indice dentro de quiz_snapshot['questions'], NAO uma FK para Question.
+    # Com FK, apagar uma pergunta levaria as respostas junto por cascade e o
+    # historico da partida se desfaria. O preco e abrir mao da integridade
+    # referencial do banco; o ganho e o historico nao depender de dados que
+    # continuam sendo editados. Para registro historico, e a troca certa.
+    question_index = models.PositiveIntegerField()
+    # Indice dentro de options daquela pergunta. Nulo = nao respondeu a tempo.
+    selected_index = models.PositiveIntegerField(null=True, blank=True)
+    is_correct = models.BooleanField(default=False)
+    response_time_ms = models.PositiveIntegerField(null=True, blank=True)
+    points = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['question_index']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['participant', 'question_index'],
+                name='uma_resposta_por_pergunta',
+            ),
+        ]
+
+    def __str__(self):
+        marcador = '✓' if self.is_correct else '✗'
+        return f'{marcador} {self.participant.nickname} P{self.question_index}'
