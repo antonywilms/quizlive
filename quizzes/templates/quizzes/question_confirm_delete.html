@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Excluir pergunta — QuizLive{% endblock %}
+
+{% comment %}
+Fallback, igual ao do quiz: a exclusao normal e pelo modal na lista, mas um GET
+direto na URL cai aqui. Sem este template a DeleteView levantaria
+TemplateDoesNotExist, e sem JavaScript o modal nao abre.
+{% endcomment %}
+{% block content %}
+
+<div class="max-w-lg mx-auto">
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-4">
+      <h1 class="text-xl font-bold text-neutral">Excluir pergunta</h1>
+
+      <p class="text-sm text-neutral/70">
+        Tem certeza que quer excluir <strong>{{ object.text }}</strong>?
+        {% with total=object.options.count %}
+          {% if total %}
+            Isso apaga também
+            {% if total == 1 %}a sua 1 alternativa{% else %}as suas {{ total }} alternativas{% endif %}.
+          {% endif %}
+        {% endwith %}
+        Esta ação não pode ser desfeita.
+      </p>
+
+      <form method="post" class="flex justify-end gap-3 mt-2">
+        {% csrf_token %}
+        <a href="{% url 'quizzes:questions' object.quiz.pk %}" class="btn btn-outline">Cancelar</a>
+        <button type="submit" class="btn btn-error">Excluir</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

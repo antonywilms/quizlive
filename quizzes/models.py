@@ -43,6 +43,12 @@ class AnswerOption(models.Model):
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name='options')
     text = models.CharField(max_length=200)
     is_correct = models.BooleanField(default=False)
+    # Sem este campo a ordem seria o que o banco devolvesse, sem garantia — e na
+    # partida ao vivo as alternativas precisam aparecer sempre na mesma posição.
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'pk']
 
     def __str__(self):
         marker = '✓' if self.is_correct else '✗'

@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block title %}Perguntas de {{ quiz.title }} — QuizLive{% endblock %}
+
+{% block content %}
+
+<a href="{% url 'quizzes:list' %}"
+   class="inline-flex items-center gap-1 text-sm text-neutral/60 hover:text-primary mb-4">
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+       stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+  </svg>
+  Voltar para Meus Quizzes
+</a>
+
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-neutral">Perguntas</h1>
+    <p class="text-sm text-neutral/60 mt-1">
+      {{ quiz.title }} ·
+      {% with total=quiz.questions.count %}
+        {% if total == 1 %}1 pergunta{% else %}{{ total }} perguntas{% endif %}
+      {% endwith %}
+    </p>
+  </div>
+
+  <div class="flex gap-2">
+    <a href="{% url 'quizzes:update' quiz.pk %}" class="btn btn-outline">Dados do quiz</a>
+    <a href="{% url 'quizzes:question_create' quiz.pk %}" class="btn btn-primary">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+           stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+      </svg>
+      Adicionar pergunta
+    </a>
+  </div>
+</div>
+
+{% if quiz.questions.all %}
+
+  <p class="text-xs text-neutral/50 mb-3">
+    Arraste pela alça à esquerda para mudar a ordem. A mudança é salva na hora.
+  </p>
+
+  <div id="lista-perguntas" class="flex flex-col gap-4">
+    {% for pergunta in quiz.questions.all %}
+      <article class="card bg-base-100 border border-base-300 shadow-sm"
+               data-id="{{ pergunta.pk }}">
+        <div class="card-body gap-4 p-5">
+
+          <div class="flex items-start gap-4">
+            <span class="alca cursor-grab active:cursor-grabbing text-neutral/30
+                         hover:text-neutral/60 shrink-0 mt-1" title="Arraste para reordenar">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                   fill="currentColor" class="w-4 h-4">
+                <circle cx="9" cy="6" r="1.5" /><circle cx="15" cy="6" r="1.5" />
+                <circle cx="9" cy="12" r="1.5" /><circle cx="15" cy="12" r="1.5" />
+                <circle cx="9" cy="18" r="1.5" /><circle cx="15" cy="18" r="1.5" />
+              </svg>
+            </span>
+
+            <span class="numero-pergunta shrink-0 w-8 h-8 rounded-full bg-primary/10 text-primary
+                         font-semibold text-sm flex items-center justify-center">
+              {{ pergunta.order }}
+            </span>
+
+            <div class="flex-1 min-w-0">
+              <h2 class="font-semibold text-neutral leading-snug">{{ pergunta.text }}</h2>
+              <div class="flex items-center gap-3 text-xs text-neutral/60 mt-1">
+                <span>{{ pergunta.time_limit }}s</span>
+                <span>·</span>
+                <span>
+                  {% with n=pergunta.options.all|length %}
+                    {% if n == 1 %}1 alternativa{% else %}{{ n }} alternativas{% endif %}
+                  {% endwith %}
+                </span>
+                {% if pergunta.image %}
+                  <span>·</span>
+                  <span>com imagem</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="flex gap-2 shrink-0">
+              <a href="{% url 'quizzes:question_update' pergunta.pk %}"
+                 class="btn btn-outline btn-sm">Editar</a>
+              <button type="button" class="btn btn-outline btn-error btn-sm"
+                      onclick="document.getElementById('modal-pergunta-{{ pergunta.pk }}').showModal()">
+                Excluir
+              </button>
+            </div>
+          </div>
+
+          <ul class="flex flex-col gap-1 pl-[4.5rem]">
+            {% for opcao in pergunta.options.all %}
+              <li class="flex items-center gap-2 text-sm">
+                {% if opcao.is_correct %}
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                       stroke-width="2" stroke="currentColor" class="w-4 h-4 text-secondary shrink-0">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                  </svg>
+                  <span class="text-neutral font-medium">{{ opcao.text }}</span>
+                {% else %}
+                  <span class="w-4 h-4 shrink-0"></span>
+                  <span class="text-neutral/60">{{ opcao.text }}</span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+
+  {% comment %}
+  Modais de exclusão fora da lista, pelo mesmo motivo do dashboard: elemento de
+  sobreposição não deve ficar no meio do fluxo de layout.
+  {% endcomment %}
+  {% for pergunta in quiz.questions.all %}
+    <dialog id="modal-pergunta-{{ pergunta.pk }}" class="modal">
+      <div class="modal-box">
+        <h3 class="text-lg font-bold text-neutral">Excluir pergunta</h3>
+        <p class="py-4 text-sm text-neutral/70">
+          Excluir a pergunta <strong>{{ pergunta.text|truncatechars:60 }}</strong>?
+          As alternativas dela também serão apagadas. Esta ação não pode ser desfeita.
+        </p>
+        <div class="modal-action">
+          <form method="dialog"><button class="btn btn-outline">Cancelar</button></form>
+          <form method="post" action="{% url 'quizzes:question_delete' pergunta.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-error">Excluir</button>
+          </form>
+        </div>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button>fechar</button></form>
+    </dialog>
+  {% endfor %}
+
+{% else %}
+
+  <div class="card bg-base-100 border border-base-300 border-dashed shadow-none">
+    <div class="card-body items-center text-center py-16">
+      <div class="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+             stroke-width="1.5" stroke="currentColor" class="w-7 h-7 text-primary">
+          <path stroke-linecap="round" stroke-linejoin="round"
+                d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375m-13.5 3.01c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 0 1 .778-.332 48.294 48.294 0 0 0 5.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v8.269Z" />
+        </svg>
+      </div>
+      <h2 class="text-lg font-semibold text-neutral">Esse quiz ainda não tem perguntas</h2>
+      <p class="text-sm text-neutral/60 max-w-sm mb-2">
+        Um quiz precisa de pelo menos uma pergunta para virar partida.
+      </p>
+      <a href="{% url 'quizzes:question_create' quiz.pk %}" class="btn btn-primary btn-sm">
+        Adicionar a primeira pergunta
+      </a>
+    </div>
+  </div>
+
+{% endif %}
+
+{% endblock %}
+
+{% block extra_body %}
+{% if quiz.questions.all %}
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+{% csrf_token %}
+<script>
+  (function () {
+    const lista = document.getElementById('lista-perguntas');
+    if (!lista) return;
+
+    const url = "{% url 'quizzes:question_reorder' quiz.pk %}";
+    const token = document.querySelector('[name="csrfmiddlewaretoken"]').value;
+
+    function renumerar() {
+      lista.querySelectorAll('.numero-pergunta').forEach(function (selo, i) {
+        selo.textContent = i + 1;
+      });
+    }
+
+    function persistir() {
+      const ordem = Array.from(lista.children).map(function (card) {
+        return Number(card.dataset.id);
+      });
+      // Sem swap de HTML: o navegador ja reposicionou os cards, aqui so
+      // gravamos. Por isso fetch simples em vez de HTMX, que existe para trocar
+      // pedaco de pagina.
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
+        body: JSON.stringify({ ordem: ordem }),
+      }).catch(function () {
+        alert('Não consegui salvar a nova ordem. Recarregue a página e tente de novo.');
+      });
+    }
+
+    new Sortable(lista, {
+      handle: '.alca',
+      animation: 150,
+      ghostClass: 'opacity-40',
+      onEnd: function () {
+        renumerar();
+        persistir();
+      },
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

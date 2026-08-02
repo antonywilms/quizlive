@@ -102,9 +102,46 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
             - Verificado: 32 checks de CRUD, validação, anônimo e isolamento entre
               hosts (intruso recebe 404 em GET/POST de editar e excluir), mais 11
               checks de upload — inclusive arquivo falso sendo rejeitado pelo Pillow
-      - [ ] 8.4 — Gerenciar perguntas e alternativas inline  ← próximo
-            Aqui o HTMX finalmente entra: adicionar/editar/remover pergunta sem
-            recarregar a página, dentro da página de edição do quiz do 8.3.
+      - [x] 8.4a — Gerenciar perguntas e alternativas (páginas normais)
+            - Página dedicada /quizzes/<pk>/perguntas/, não dentro da edição do
+              quiz: cada página com um trabalho, sem dois "salvar" na mesma tela
+            - QuestionForm + formset de alternativas via inlineformset_factory,
+              flexível de 2 a 6 (permite verdadeiro/falso depois sem mudar modelo).
+              extra=4 na criação, extra=1 na edição
+            - BaseAnswerOptionFormSet.clean(): "pelo menos 2 alternativas" e
+              "pelo menos 1 correta" são regras do CONJUNTO, impossíveis de
+              validar num form isolado
+            - QuestionFormsetMixin: valida form e formset ANTES de gravar, e
+              grava dentro de transaction.atomic — pergunta e alternativas
+              entram juntas ou nada entra
+            - OwnerQuestionMixin: filtra por quiz__created_by, a mesma defesa do
+              OwnerQuizMixin um nível abaixo
+            - Ordem auto-sugerida (max+1) e editável no formulário
+            - Verificado: 44 checks, incluindo o ciclo completo de edição do
+              formset (alterar + adicionar + excluir alternativa numa só
+              submissão, sem duplicar) e isolamento entre hosts
+      - [x] 8.4b — Reordenar arrastando e linha de alternativa automática
+            - AnswerOption ganhou `order` (migração 0003). Sem ele a ordem das
+              alternativas era o que o banco devolvesse, sem garantia — e na
+              partida ao vivo elas precisam aparecer sempre na mesma posição
+            - SortableJS por CDN: arrastar perguntas na lista e alternativas
+              dentro do formulário
+            - Perguntas: grava na hora via fetch para QuestionReorderView, que
+              só aceita ids do próprio quiz (id de fora é ignorado)
+            - Alternativas: a ordem vai num campo oculto e é salva junto com o
+              formulário, sem requisição extra
+            - Número da posição virou selo só de leitura, que se renumera ao
+              arrastar. "Posição" saiu do formulário de pergunta: com arrastar,
+              digitar número seria uma segunda fonte de verdade e permitiria
+              empate
+            - Linha de alternativa vazia aparece sozinha ao digitar na última,
+              clonada de formset.empty_form dentro de <template>
+            - Verificado: 70 checks, incluindo reordenação, id de outro quiz
+              ignorado, payload inválido (400) e a simulação de digitação
+              criando a linha nova
+      - [ ] 8.4c — HTMX na edição inline  ← próximo
+            Excluir alternativa e pergunta na hora, sem recarregar a página, e
+            adicionar/editar pergunta sem sair da lista.
       - [ ] 8.4 — Gerenciar perguntas e alternativas inline
 
 - [ ] Passo 9 — Modelos de sessão de jogo (games/)

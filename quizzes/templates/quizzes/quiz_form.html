@@ -120,6 +120,11 @@ upload falha silenciosamente — o formulário salva, só a imagem não chega.
 
   {# ── Ações ────────────────────────────────────────────────────────────── #}
   <div class="flex justify-end gap-3 mt-6">
+    {% if form.instance.pk %}
+      <a href="{% url 'quizzes:questions' form.instance.pk %}" class="btn btn-outline mr-auto">
+        Gerenciar perguntas
+      </a>
+    {% endif %}
     <a href="{% url 'quizzes:list' %}" class="btn btn-outline">Cancelar</a>
     <button type="submit" class="btn btn-primary">
       {% if form.instance.pk %}Salvar alterações{% else %}Criar quiz{% endif %}

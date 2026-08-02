@@ -108,6 +108,23 @@ participantes entram por PIN e jogam em tempo real.
   renderiza numa largura um pouco maior que a pedida e corta a imagem, então
   "conteúdo cortado" no screenshot não é overflow — medir com
   `scrollWidth` vs `clientWidth` antes de afirmar.
+- Formset com linhas dinâmicas (alternativas): o índice do formset é POSICIONAL
+  — `options-0-text`, `options-1-text`. Esse número é o que diz ao Django a qual
+  formulário o dado pertence. Depois de arrastar ou inserir uma linha, TODOS os
+  `name`/`id` precisam ser reescritos pela posição no DOM, senão o servidor lê
+  os dados nas posições antigas e a edição corrompe em silêncio. É o que a
+  função `reindexar()` do question_form.html faz.
+  Três armadilhas já encontradas ali:
+  1. O molde da linha nova vive num `<template>`, não numa div escondida: o
+     navegador não envia campos dentro de `<template>`. Numa div, o `__prefix__`
+     do `formset.empty_form` seria submetido e quebraria a validação.
+  2. O rádio de "correta" é a exceção da reindexação: ele é um controle único
+     compartilhado por todas as linhas (`name="correta"`), e o que identifica a
+     escolha é o `value`. Renomeá-lo viraria um rádio por linha e voltaria a
+     permitir várias corretas.
+  3. NÃO escrever `order` na linha vazia do fim. Mexer nela faz o `has_changed()`
+     do Django virar verdadeiro, o formulário deixa de ser "extra não tocado" e
+     passa a exigir o texto — a linha automática quebraria a validação.
 - Botão com rótulo de texto nunca usa `btn-ghost` — vira texto solto e não parece
   clicável. Ghost só para botão de ícone dentro de barra (hambúrguer, sair).
   Ação primária: `btn-primary`. Secundária: `btn-outline`. Destrutiva:

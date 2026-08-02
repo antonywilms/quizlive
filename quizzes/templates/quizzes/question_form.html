@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+
+{% block title %}
+  {% if form.instance.pk %}Editar pergunta{% else %}Nova pergunta{% endif %} — QuizLive
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  /* Enquanto a alternativa está vazia, os controles dela não fazem sentido —
+     marcar "correta" numa linha em branco não significa nada. :placeholder-shown
+     casa exatamente com "input vazio", e :has() permite reagir no elemento pai.
+     Assim que o host digita a primeira letra, os controles aparecem.
+     visibility em vez de display para o espaço já ficar reservado e a linha não
+     pular quando eles surgem. */
+  .linha-alternativa:has(.campo-alternativa:placeholder-shown) .controles-alternativa {
+    visibility: hidden;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<a href="{% url 'quizzes:questions' quiz.pk %}"
+   class="inline-flex items-center gap-1 text-sm text-neutral/60 hover:text-primary mb-4">
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+       stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+  </svg>
+  Voltar para as perguntas
+</a>
+
+<h1 class="text-2xl font-bold text-neutral">
+  {% if form.instance.pk %}Editar pergunta{% else %}Nova pergunta{% endif %}
+</h1>
+<p class="text-sm text-neutral/60 mt-1 mb-6">{{ quiz.title }}</p>
+
+<form method="post" enctype="multipart/form-data" novalidate class="max-w-4xl">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-error mb-4">
+      {% for erro in form.non_field_errors %}<span>{{ erro }}</span>{% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="grid gap-6 lg:grid-cols-3">
+
+    {# ── Enunciado ─────────────────────────────────────────────────────────── #}
+    <div class="lg:col-span-2 card bg-base-100 border border-base-300 shadow-sm">
+      <div class="card-body gap-5">
+
+        <div class="form-control">
+          <label class="label" for="{{ form.text.id_for_label }}">
+            <span class="label-text font-medium">{{ form.text.label }}</span>
+          </label>
+          {{ form.text }}
+          {% for erro in form.text.errors %}
+            <span class="text-sm text-error mt-1">{{ erro }}</span>
+          {% endfor %}
+        </div>
+
+        {# ── Alternativas ───────────────────────────────────────────────────── #}
+        <div class="border-t border-base-300 pt-5">
+          <span class="label-text font-medium">Alternativas</span>
+          <p class="text-xs text-neutral/50 mt-1 mb-3">
+            Pelo menos 2, com no mínimo 1 correta. Até 6.
+          </p>
+
+          {% comment %}
+          O management_form é obrigatório: são campos ocultos (TOTAL_FORMS e
+          afins) que dizem ao servidor quantas linhas voltaram. Sem ele, o POST
+          estoura acusando dados adulterados.
+          {% endcomment %}
+          {{ formset.management_form }}
+
+          {% if formset.non_form_errors %}
+            <div class="alert alert-error mb-3">
+              {% for erro in formset.non_form_errors %}<span>{{ erro }}</span>{% endfor %}
+            </div>
+          {% endif %}
+
+          <div id="lista-alternativas" class="flex flex-col gap-2">
+            {% for alternativa in formset %}
+              {% include "quizzes/_linha_alternativa.html" with alternativa=alternativa indice=forloop.counter0 %}
+            {% endfor %}
+          </div>
+
+          {% comment %}
+          Molde para as linhas novas. O formset.empty_form traz __prefix__ no
+          lugar do índice; o JavaScript troca por um número ao clonar e
+          incrementa o TOTAL_FORMS do management form. Fica dentro de <template>
+          para o navegador não enviar esses campos no POST.
+          {% endcomment %}
+          <template id="modelo-alternativa">
+            {% include "quizzes/_linha_alternativa.html" with alternativa=formset.empty_form indice="__prefix__" %}
+          </template>
+
+          <p id="aviso-max-alternativas" class="text-xs text-neutral/50 mt-3 hidden">
+            Limite de 6 alternativas atingido.
+          </p>
+        </div>
+
+      </div>
+    </div>
+
+    {# ── Coluna lateral ────────────────────────────────────────────────────── #}
+    <div class="card bg-base-100 border border-base-300 shadow-sm h-fit">
+      <div class="card-body gap-5">
+
+        <div class="form-control">
+          <label class="label" for="{{ form.order.id_for_label }}">
+            <span class="label-text font-medium">{{ form.order.label }}</span>
+          </label>
+          {{ form.order }}
+          <span class="text-xs text-neutral/50 mt-1">{{ form.order.help_text }}</span>
+          {% for erro in form.order.errors %}
+            <span class="text-sm text-error mt-1">{{ erro }}</span>
+          {% endfor %}
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="{{ form.time_limit.id_for_label }}">
+            <span class="label-text font-medium">{{ form.time_limit.label }}</span>
+          </label>
+          {{ form.time_limit }}
+          <span class="text-xs text-neutral/50 mt-1">{{ form.time_limit.help_text }}</span>
+          {% for erro in form.time_limit.errors %}
+            <span class="text-sm text-error mt-1">{{ erro }}</span>
+          {% endfor %}
+        </div>
+
+        <div class="form-control border-t border-base-300 pt-4">
+          <label class="label" for="{{ form.image.id_for_label }}">
+            <span class="label-text font-medium">{{ form.image.label }}</span>
+          </label>
+
+          <div class="rounded-lg bg-base-200 h-32 mb-3 overflow-hidden flex items-center justify-center">
+            <img id="preview-imagem"
+                 src="{% if form.instance.image %}{{ form.instance.image.url }}{% endif %}"
+                 alt="Preview da imagem"
+                 class="w-full h-32 object-cover {% if not form.instance.image %}hidden{% endif %}">
+            <span id="preview-imagem-vazio"
+                  class="text-xs text-neutral/40 {% if form.instance.image %}hidden{% endif %}">
+              Sem imagem
+            </span>
+          </div>
+
+          {{ form.image }}
+          {% for erro in form.image.errors %}
+            <span class="text-sm text-error mt-1">{{ erro }}</span>
+          {% endfor %}
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="flex justify-end gap-3 mt-6">
+    <a href="{% url 'quizzes:questions' quiz.pk %}" class="btn btn-outline">Cancelar</a>
+    <button type="submit" class="btn btn-primary">
+      {% if form.instance.pk %}Salvar alterações{% else %}Adicionar pergunta{% endif %}
+    </button>
+  </div>
+</form>
+
+{% endblock %}
+
+{% block extra_body %}
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+<script>
+  // Mesmo preview local da capa do quiz: lê o arquivo no navegador, nada sobe
+  // antes de salvar.
+  document.getElementById('campo-imagem')?.addEventListener('change', function (evento) {
+    const arquivo = evento.target.files[0];
+    const img = document.getElementById('preview-imagem');
+    const vazio = document.getElementById('preview-imagem-vazio');
+    if (!arquivo) return;
+    img.src = URL.createObjectURL(arquivo);
+    img.classList.remove('hidden');
+    vazio.classList.add('hidden');
+  });
+
+  (function () {
+    const lista = document.getElementById('lista-alternativas');
+    const modelo = document.getElementById('modelo-alternativa');
+    const total = document.querySelector('[name="options-TOTAL_FORMS"]');
+    const aviso = document.getElementById('aviso-max-alternativas');
+    if (!lista || !modelo || !total) return;
+
+    const MAX = 6;
+    const linhas = () => Array.from(lista.querySelectorAll('.linha-alternativa'));
+
+    // O indice do formset e POSICIONAL: options-0-, options-1-... Esse numero e
+    // o que diz ao Django a qual formulario o dado pertence. Depois de arrastar
+    // ou inserir uma linha, todos os name/id precisam ser reescritos conforme a
+    // nova posicao no DOM — senao o servidor le os dados nas posicoes antigas e
+    // a edicao corrompe tudo em silencio.
+    function reindexar() {
+      linhas().forEach(function (linha, i) {
+        linha.querySelectorAll('input, select, textarea').forEach(function (campo) {
+          // O radio e a excecao: ele nao pertence a uma linha, e um controle
+          // unico compartilhado. O que identifica a escolha e o value, nao o
+          // name. Renomea-lo viraria um radio por linha e voltaria a permitir
+          // varias corretas.
+          if (campo.name === 'correta') {
+            campo.value = i;
+            return;
+          }
+          if (campo.name) {
+            campo.name = campo.name.replace(/options-(\d+|__prefix__)-/, 'options-' + i + '-');
+          }
+          if (campo.id) {
+            campo.id = campo.id.replace(/options-(\d+|__prefix__)-/, 'options-' + i + '-');
+          }
+        });
+
+        // Duas coisas diferentes: o selo e o que voce ve, o campo oculto order
+        // e o que persiste no banco.
+        linha.querySelector('.numero-alternativa').textContent = i + 1;
+
+        // O order so e escrito em linha PREENCHIDA. Numa linha vazia, mexer
+        // nele faria o has_changed() do Django virar verdadeiro, o formulario
+        // deixaria de ser "extra nao tocado" e passaria a exigir o texto — a
+        // linha automatica do fim quebraria a validacao.
+        const ordem = linha.querySelector('[name$="-order"]');
+        const texto = linha.querySelector('.campo-alternativa');
+        if (ordem) ordem.value = (texto && texto.value.trim() !== '') ? i + 1 : 0;
+      });
+      total.value = linhas().length;
+      aviso.classList.toggle('hidden', linhas().length < MAX);
+    }
+
+    const estaVazia = (linha) => {
+      const campo = linha.querySelector('.campo-alternativa');
+      return !campo || campo.value.trim() === '';
+    };
+
+    // Sempre uma linha vazia no fim: assim que o host digita na ultima, outra
+    // aparece. Evita ter que salvar para ganhar um campo novo.
+    function garantirLinhaVazia() {
+      const todas = linhas();
+      if (todas.length >= MAX) return;
+      if (todas.length && estaVazia(todas[todas.length - 1])) return;
+
+      // O molde vive num <template> de proposito: o navegador NAO envia campos
+      // de dentro dele no POST. Numa div escondida, o __prefix__ seria
+      // submetido e quebraria a validacao do formset.
+      const nova = modelo.content.firstElementChild.cloneNode(true);
+      // Marca quem nasceu do JS: so estas podem ser podadas depois. As linhas
+      // iniciais (extra do formset) ficam, senao digitar na primeira faria as
+      // outras tres sumirem no formulario de criacao.
+      nova.dataset.auto = '1';
+      lista.appendChild(nova);
+    }
+
+    // Se o host apaga o que tinha comecado a escrever, a linha gerada abaixo
+    // perde o motivo de existir. Poda do fim enquanto houver DUAS vazias
+    // seguidas — assim sobra exatamente uma vazia no fim.
+    function podarLinhasAutomaticas() {
+      let todas = linhas();
+      while (todas.length > 1) {
+        const ultima = todas[todas.length - 1];
+        const penultima = todas[todas.length - 2];
+        if (ultima.dataset.auto !== '1' || !estaVazia(ultima) || !estaVazia(penultima)) break;
+        ultima.remove();
+        todas = linhas();
+      }
+    }
+
+    function ajustar() {
+      podarLinhasAutomaticas();
+      garantirLinhaVazia();
+      reindexar();
+    }
+
+    lista.addEventListener('input', function (evento) {
+      if (evento.target.classList.contains('campo-alternativa')) ajustar();
+    });
+
+    // handle: so a alca arrasta — senao nao daria para selecionar texto no campo.
+    new Sortable(lista, {
+      handle: '.alca',
+      animation: 150,
+      ghostClass: 'opacity-40',
+      onEnd: reindexar,
+    });
+
+    // Tambem no carregamento: o selo nasce vazio (o template nao tem como
+    // calcular __prefix__ + 1) e as ordens antigas podem estar dessincronizadas.
+    garantirLinhaVazia();
+    reindexar();
+  })();
+</script>
+{% endblock %}
