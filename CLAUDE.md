@@ -72,27 +72,34 @@ participantes entram por PIN e jogam em tempo real.
   aparecia e a página ficava inerte, parecendo travada.
   Toda verificação de template deve checar que `{#`, `{%` e `{{` NÃO aparecem no
   HTML renderizado, não só que o conteúdo esperado aparece.
-- Tailwind v3 + DaisyUI 5 (a combinação atual) tem UM atrito central, e vale
-  conhecê-lo porque ele já causou dois bugs:
-  1. O DaisyUI 5 embrulha tudo em `@layer daisyui`; o Tailwind v3 do Play CDN
-     emite CSS SEM layer. Pela spec de cascade layers, CSS sem layer sempre vence
-     CSS em layer, independente de especificidade. O preflight do Tailwind define
-     `border-width: 0` no `*` e `background-color: transparent` em `button`, e
-     portanto apagava a borda e o fundo de TODO componente do DaisyUI —
-     `btn-outline` sem contorno, toggle invisível (a forma dele vem só de
-     `border: var(--border) solid currentColor`). Consertado com
-     `corePlugins: { preflight: false }`: o DaisyUI traz o próprio reset no
-     `@layer base` dele, que é o par correto dos componentes.
-  2. Variantes responsivas de classes do DaisyUI (`lg:drawer-open`) NÃO existem,
-     porque o DaisyUI entra como CSS estático e não como plugin — o Tailwind não
-     sabe que a classe existe e não gera a variante. `lg:drawer-open` está
-     declarada à mão no base.html. Se usar outra variante responsiva de classe
-     DaisyUI, ela também precisará ser escrita à mão.
-  Cuidado ao diagnosticar: o tema light do DaisyUI é declarado em `:root`, e como
-  `<html>` É o `:root`, todos os tokens existem mesmo com `data-theme="quizlive"`.
-  Então o bloco em base.html declara SÓ o que é da paleta Monday, não os 29
-  tokens. Os pares `-content` de secondary e accent são obrigatórios ali: eles
-  foram remapeados para verde e vermelho, e o padrão do DaisyUI é rosa/teal.
+- CSS: Tailwind v4 (build de navegador, `@tailwindcss/browser@4`) + DaisyUI 5.
+  A ordem no base.html importa: o `daisyui.css` vem antes do script do Tailwind,
+  para as layers dele serem declaradas primeiro. Config do v4 é por CSS
+  (`<style type="text/tailwindcss">` com `@theme`), não pelo objeto
+  `tailwind.config`, que era do v3 e é ignorado.
+  Estivemos no v3 e ele causou um bug que vale conhecer, porque explica o
+  desenho atual: o DaisyUI 5 embrulha tudo em `@layer daisyui` e o v3 emitia CSS
+  SEM layer — e pela spec de cascade layers, CSS sem layer sempre vence CSS em
+  layer, independente de especificidade. O preflight do Tailwind define
+  `border-width: 0` no `*` e `background-color: transparent` em `button`, e
+  portanto apagava a borda e o fundo de TODO componente do DaisyUI
+  (`btn-outline` sem contorno, toggle invisível — a forma dele vem só de
+  `border: var(--border) solid currentColor`). No v3 a saída era desligar o
+  preflight; no v4 tudo sai em layer, a ordem se resolve e o preflight fica
+  ligado. Se algum dia voltar a aparecer componente do DaisyUI sem borda ou sem
+  fundo, é aqui que se olha.
+  O que o v4 NÃO resolve: variantes responsivas de classes do DaisyUI
+  (`lg:drawer-open`) continuam não existindo, porque o build de navegador não
+  suporta `@plugin` e o DaisyUI entra como CSS estático — o Tailwind não sabe
+  que a classe existe e não gera a variante. `lg:drawer-open` está declarada à
+  mão no base.html; qualquer outra variante responsiva de classe DaisyUI também
+  precisará ser escrita à mão.
+  Cuidado ao diagnosticar cor: o tema light do DaisyUI é declarado em `:root`, e
+  como `<html>` É o `:root`, todos os tokens existem mesmo com
+  `data-theme="quizlive"`. Por isso o bloco em base.html declara SÓ o que é da
+  paleta Monday, não os 29 tokens. Os pares `-content` de secondary e accent são
+  obrigatórios ali: foram remapeados para verde e vermelho, e o padrão do
+  DaisyUI é rosa/teal — sem eles o badge "Ativo" sai com texto rosa sobre verde.
 - Verificação de UI: existe Edge nesta máquina, então dá para renderizar a página
   com o test Client, salvar o HTML e tirar screenshot headless
   (`msedge --headless --disable-gpu --no-sandbox --screenshot=x.png

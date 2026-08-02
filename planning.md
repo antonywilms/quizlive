@@ -175,8 +175,11 @@ Monday.com — interface limpa e profissional, fundo claro, tipografia forte,
 cor primária roxa/violeta, cards com sombra suave, muito espaço em branco.
 
 ### Stack de UI
-- **Tailwind CSS** via CDN (sem build step por enquanto)
-- **DaisyUI** por cima do Tailwind — tema customizado com a paleta Monday
+- **Tailwind CSS v4** via build de navegador (`@tailwindcss/browser@4`), sem
+  build step por enquanto. Estivemos no v3 (Play CDN) até 02/08/2026; ele emite
+  CSS sem cascade layer e por isso o preflight dele sobrescrevia os componentes
+  do DaisyUI 5, que vivem em `@layer daisyui`. Ver CLAUDE.md.
+- **DaisyUI 5** por cima do Tailwind — tema customizado com a paleta Monday
 - **HTMX** para interações sem page reload na gestão (listas, formulários)
 - **Alpine.js** para estado local leve (abrir/fechar modais, tabs)
 - **JS puro** para a tela do jogo ao vivo (WebSocket, cronômetro, animações)
