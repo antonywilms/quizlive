@@ -235,7 +235,42 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
               duplicado nos dois bases. Extraído para templates/_head_css.html,
               o que impede a divergência de voltar
             - Verificado: 35 checks
-      - [ ] 10c — GameConsumer: lista de jogadores ao vivo, sem recarregar  ← próximo
+      - [x] 10c — GameConsumer: lista de jogadores ao vivo, sem recarregar
+            - GameConsumer substitui o EchoConsumer. Grupo por PIN (game_<pin>),
+              então cada sala tem seu mural isolado
+            - Rota ws/partida/<pin>/, com o PIN validado na própria regex
+            - Consumer é async, então nada de ORM direto: cada consulta vai em
+              database_sync_to_async, senão travaria o loop de eventos e
+              congelaria as outras conexões da sala
+            - O despacho do Channels é pelo campo `type`, trocando ponto por
+              underscore: group_send com type='lobby.update' chama lobby_update
+            - Transmite para o GRUPO no connect, não só para quem chegou — é
+              assim que a tela do host descobre que entrou gente
+            - close() antes de accept() quando o PIN não existe ou a partida foi
+              encerrada: o navegador recebe a recusa em vez de ficar com socket
+              inútil
+            - A contagem voltou para a tela do jogador, agora ao vivo
+            - Listas nascem renderizadas pelo servidor e passam a ser atualizadas
+              pelo socket: sem isso a tela ficaria vazia até a primeira mensagem,
+              e para sempre se o JavaScript falhasse
+            - Reconexão com espera crescente nos dois lados; sem ela uma queda de
+              rede deixaria a tela parada sem avisar
+            - textContent e não innerHTML ao pintar apelido: o nome vem de quem
+              entrou na sala e seria caminho de injeção
+            - Encerrar a partida AVISA a sala: avisar_partida_encerrada() faz a
+              ponte da view HTTP (síncrona) para o mural, via async_to_sync. O
+              consumer entrega o aviso e fecha o socket. Sem isso, quem estava
+              esperando ficava com a tela parada em "aguardando o início" para
+              sempre, sem saber que o host desistiu
+            - O JS do jogador só recarrega a página ao receber o aviso: a
+              SalaJogadorView já sabe tratar partida encerrada, com a mensagem e
+              o destino certos. Repetir isso no JavaScript seria uma segunda
+              fonte de verdade
+            - Verificado: 28 checks com WebsocketCommunicator, exercitando o
+              consumer de verdade — push sem pedir, isolamento entre salas,
+              conexão recusada por PIN inexistente e por partida encerrada, quem
+              sai do grupo parando de receber, e o encerramento alcançando todos
+              os jogadores e fechando os sockets
 
       Primeira parte do jogo ao vivo:
       - Host cria partida → GameSession gravada → PIN exibido na tela

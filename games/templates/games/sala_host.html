@@ -38,38 +38,45 @@
     <div class="card-body gap-4">
       <div class="flex items-baseline justify-between">
         <h2 class="font-semibold text-neutral">Jogadores</h2>
-        <span class="badge badge-secondary badge-sm">{{ partida.participants.count }}</span>
+        <span id="contador" class="badge badge-secondary badge-sm">
+          {{ partida.participants.count }}
+        </span>
       </div>
 
-      {% if partida.participants.all %}
-        <ul class="flex flex-col gap-2">
-          {% for jogador in partida.participants.all %}
-            <li class="flex items-center gap-2 text-sm">
-              <span class="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs
-                           font-semibold flex items-center justify-center shrink-0">
-                {{ jogador.nickname|first|upper }}
-              </span>
-              <span class="text-neutral">{{ jogador.nickname }}</span>
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="text-sm text-neutral/50 py-4 text-center">
-          Ninguém entrou ainda.
-        </p>
-      {% endif %}
+      {% comment %}
+      A lista nasce renderizada pelo servidor e passa a ser substituída pelo
+      WebSocket. Renderizar no servidor também importa: sem isso a tela ficaria
+      vazia até a primeira mensagem chegar, e ficaria vazia para sempre se o
+      JavaScript falhasse.
+      {% endcomment %}
+      <ul id="lista-jogadores" class="flex flex-col gap-2
+          {% if not partida.participants.all %}hidden{% endif %}">
+        {% for jogador in partida.participants.all %}
+          <li class="flex items-center gap-2 text-sm">
+            <span class="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs
+                         font-semibold flex items-center justify-center shrink-0">
+              {{ jogador.nickname|first|upper }}
+            </span>
+            <span class="text-neutral">{{ jogador.nickname }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <p id="sala-vazia" class="text-sm text-neutral/50 py-4 text-center
+         {% if partida.participants.all %}hidden{% endif %}">
+        Ninguém entrou ainda.
+      </p>
 
       <div class="border-t border-base-300 pt-4 flex flex-col gap-2">
-        {% if partida.participants.exists %}
-          <button class="btn btn-primary w-full">Iniciar jogo</button>
-        {% else %}
-          <button class="btn btn-primary w-full btn-disabled" aria-disabled="true">
-            Iniciar jogo
-          </button>
-          <p class="text-xs text-neutral/50 text-center">
-            Liberado quando houver pelo menos um jogador.
-          </p>
-        {% endif %}
+        <button id="btn-iniciar" class="btn btn-primary w-full
+                {% if not partida.participants.exists %}btn-disabled{% endif %}"
+                {% if not partida.participants.exists %}aria-disabled="true"{% endif %}>
+          Iniciar jogo
+        </button>
+        <p id="aviso-sem-jogador" class="text-xs text-neutral/50 text-center
+           {% if partida.participants.exists %}hidden{% endif %}">
+          Liberado quando houver pelo menos um jogador.
+        </p>
 
         <button type="button" class="btn btn-outline btn-error btn-sm w-full"
                 onclick="document.getElementById('modal-encerrar').showModal()">
@@ -79,14 +86,6 @@
     </div>
   </div>
 </div>
-
-{% comment %}
-Sub-passo 10a: a lista acima é estática — só atualiza se você recarregar. O
-WebSocket que a faz crescer sozinha entra no 10c, junto com o GameConsumer.
-{% endcomment %}
-<p class="text-xs text-neutral/40 mt-6">
-  Em construção: a lista ainda não atualiza sozinha (chega no sub-passo 10c).
-</p>
 
 <dialog id="modal-encerrar" class="modal">
   <div class="modal-box">
@@ -113,4 +112,75 @@ WebSocket que a faz crescer sozinha entra no 10c, junto com o GameConsumer.
   <form method="dialog" class="modal-backdrop"><button>fechar</button></form>
 </dialog>
 
+{% endblock %}
+
+{% block extra_body %}
+<script>
+  (function () {
+    const lista = document.getElementById('lista-jogadores');
+    const vazia = document.getElementById('sala-vazia');
+    const contador = document.getElementById('contador');
+    const botao = document.getElementById('btn-iniciar');
+    const aviso = document.getElementById('aviso-sem-jogador');
+
+    function pintar(jogadores) {
+      contador.textContent = jogadores.length;
+
+      lista.replaceChildren();
+      jogadores.forEach(function (nome) {
+        const li = document.createElement('li');
+        li.className = 'flex items-center gap-2 text-sm';
+
+        const inicial = document.createElement('span');
+        inicial.className = 'w-6 h-6 rounded-full bg-primary/10 text-primary ' +
+                            'text-xs font-semibold flex items-center justify-center shrink-0';
+        inicial.textContent = (nome[0] || '?').toUpperCase();
+
+        const texto = document.createElement('span');
+        texto.className = 'text-neutral';
+        // textContent, nao innerHTML: o apelido vem de quem entrou na sala, e
+        // seria um caminho de injecao se fosse interpretado como HTML.
+        texto.textContent = nome;
+
+        li.append(inicial, texto);
+        lista.appendChild(li);
+      });
+
+      const temGente = jogadores.length > 0;
+      lista.classList.toggle('hidden', !temGente);
+      vazia.classList.toggle('hidden', temGente);
+      botao.classList.toggle('btn-disabled', !temGente);
+      aviso.classList.toggle('hidden', temGente);
+      if (temGente) { botao.removeAttribute('aria-disabled'); }
+      else { botao.setAttribute('aria-disabled', 'true'); }
+    }
+
+    // wss quando a página está em https: o navegador recusa socket inseguro
+    // dentro de página segura.
+    const protocolo = location.protocol === 'https:' ? 'wss' : 'ws';
+    const url = protocolo + '://' + location.host + '/ws/partida/{{ partida.pin }}/';
+
+    let tentativas = 0;
+
+    function conectar() {
+      const ws = new WebSocket(url);
+
+      ws.onopen = function () { tentativas = 0; };
+
+      ws.onmessage = function (evento) {
+        const dados = JSON.parse(evento.data);
+        if (dados.tipo === 'lobby') pintar(dados.jogadores);
+      };
+
+      // Reconecta com espera crescente. Sem isso, uma queda de rede deixaria a
+      // tela parada e o host acharia que ninguem esta entrando.
+      ws.onclose = function () {
+        tentativas += 1;
+        setTimeout(conectar, Math.min(1000 * tentativas, 10000));
+      };
+    }
+
+    conectar();
+  })();
+</script>
 {% endblock %}

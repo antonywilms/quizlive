@@ -9,6 +9,7 @@ from django.views.generic import DetailView, FormView
 
 from quizzes.models import Quiz
 
+from .consumers import avisar_partida_encerrada
 from .forms import EntrarPartidaForm
 from .models import GameSession, Participant
 
@@ -70,6 +71,9 @@ class EncerrarPartidaView(LoginRequiredMixin, View):
             raise Http404('Partida aberta não encontrada.')
 
         partida.encerrar()
+        # Avisa quem estava na sala. Sem isto, os jogadores ficariam com a tela
+        # parada em "aguardando o inicio" para sempre.
+        avisar_partida_encerrada(partida.pin)
         messages.success(request, f'Partida {partida.pin} encerrada.')
         return redirect('quizzes:list')
 

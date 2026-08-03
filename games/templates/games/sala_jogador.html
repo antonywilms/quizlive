@@ -19,15 +19,23 @@
       </div>
 
       {% comment %}
-      Só o que NÃO muda: título e PIN. A contagem de jogadores ficou de fora de
-      propósito — ela seria calculada uma vez, na renderização, e congelaria.
-      Quem entrasse cedo leria "1 jogador" para sempre e concluiria que está
-      sozinho, o que é pior do que não mostrar nada. Ela volta no 10c, quando o
-      WebSocket puder atualizá-la de verdade.
+      A contagem voltou no 10c, agora atualizada pelo WebSocket. No 10b ela
+      estava fora de propósito: calculada uma vez na renderização, congelaria, e
+      quem entrasse cedo leria "1 jogador" para sempre.
+      Ela nasce renderizada pelo servidor e passa a ser atualizada pelo socket —
+      assim a tela não fica vazia até a primeira mensagem, nem para sempre se o
+      JavaScript falhar.
       {% endcomment %}
       <div class="border-t border-base-300 w-full pt-4">
         <p class="font-medium text-neutral">{{ partida.quiz_snapshot.title }}</p>
-        <p class="text-xs text-neutral/50 mt-1">PIN {{ partida.pin }}</p>
+        <p class="text-xs text-neutral/50 mt-1">
+          PIN {{ partida.pin }} ·
+          <span id="contagem">
+            {% with total=partida.participants.count %}
+              {% if total == 1 %}1 jogador{% else %}{{ total }} jogadores{% endif %}
+            {% endwith %}
+          </span>
+        </p>
       </div>
 
       <div class="flex items-center gap-2 text-sm text-neutral/60 mt-2">
@@ -39,7 +47,54 @@
   </div>
 
   <p class="text-xs text-neutral/40 mt-4">
-    Em construção: a tela ainda não avança sozinha (chega no sub-passo 10c).
+    Em construção: a tela ainda não avança sozinha quando o jogo começa
+    (chega no Passo 11).
   </p>
 </div>
+{% endblock %}
+
+{% block extra_body %}
+<script>
+  (function () {
+    const contagem = document.getElementById('contagem');
+    const protocolo = location.protocol === 'https:' ? 'wss' : 'ws';
+    const url = protocolo + '://' + location.host + '/ws/partida/{{ partida.pin }}/';
+
+    let tentativas = 0;
+    let acabou = false;
+
+    function conectar() {
+      const ws = new WebSocket(url);
+
+      ws.onopen = function () { tentativas = 0; };
+
+      ws.onmessage = function (evento) {
+        const dados = JSON.parse(evento.data);
+
+        if (dados.tipo === 'encerrada') {
+          // Recarrega em vez de mandar para uma URL fixa: a SalaJogadorView já
+          // sabe tratar partida encerrada, com a mensagem e o destino certos.
+          // Duplicar isso aqui seria uma segunda fonte de verdade.
+          acabou = true;
+          location.reload();
+          return;
+        }
+
+        if (dados.tipo !== 'lobby') return;
+        const n = dados.jogadores.length;
+        contagem.textContent = n === 1 ? '1 jogador' : n + ' jogadores';
+      };
+
+      ws.onclose = function () {
+        // Sem esta guarda, a reconexão insistiria contra uma sala que não
+        // existe mais enquanto o recarregamento não completa.
+        if (acabou) return;
+        tentativas += 1;
+        setTimeout(conectar, Math.min(1000 * tentativas, 10000));
+      };
+    }
+
+    conectar();
+  })();
+</script>
 {% endblock %}
