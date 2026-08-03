@@ -1,5 +1,6 @@
 import secrets
 from datetime import timedelta
+from math import ceil
 
 from django.conf import settings
 from django.db import models
@@ -69,6 +70,15 @@ class GameSession(models.Model):
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
+    # Estado da partida em andamento. Fica aqui, e nao no Redis, por decisao
+    # registrada no CLAUDE.md: uma fonte de verdade so, igual em desenvolvimento
+    # e producao, e a partida sobrevive a um reinicio do servidor.
+    # Nulo enquanto ninguem comecou.
+    current_question_index = models.PositiveIntegerField(null=True, blank=True)
+    # Marco zero do cronometro. E a partir daqui que a velocidade da resposta e
+    # medida, no servidor — o relogio do celular do jogador nao e confiavel.
+    question_started_at = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         ordering = ['-created_at']
         constraints = [
@@ -108,6 +118,65 @@ class GameSession(models.Model):
             pin=cls.gerar_pin(),
             quiz_snapshot=montar_snapshot(quiz),
         )
+
+    def iniciar(self):
+        """Sai da sala de espera e coloca a primeira pergunta no ar."""
+        agora = timezone.now()
+        self.status = self.Status.ACTIVE
+        self.started_at = agora
+        self.current_question_index = 0
+        self.question_started_at = agora
+        self.save(update_fields=[
+            'status', 'started_at', 'current_question_index', 'question_started_at',
+        ])
+
+    @property
+    def pergunta_atual(self):
+        i = self.current_question_index
+        if i is None or i >= len(self.perguntas):
+            return None
+        return self.perguntas[i]
+
+    @property
+    def segundos_restantes(self):
+        """Quanto falta da pergunta atual, contado pelo SERVIDOR.
+
+        E o servidor quem sabe quando a pergunta comecou, entao e ele quem
+        responde isso. Mandar sempre o time_limit cheio quebraria quem chega no
+        meio: recarregar a pagina reiniciaria o cronometro daquela tela, e duas
+        telas da mesma partida mostrariam tempos diferentes.
+        """
+        pergunta = self.pergunta_atual
+        if pergunta is None:
+            return 0
+        if self.question_started_at is None:
+            return pergunta['time_limit']
+        decorrido = (timezone.now() - self.question_started_at).total_seconds()
+        return max(0, ceil(pergunta['time_limit'] - decorrido))
+
+    def payload_pergunta(self):
+        """Como a pergunta viaja para os navegadores.
+
+        Repare no que NAO vai junto: o is_correct de cada alternativa. O snapshot
+        tem essa informacao, mas ela nao pode sair daqui — o payload chega no
+        navegador do jogador, e a resposta certa ficaria visivel na aba de rede.
+        Quem sabe qual e a certa e o servidor, na hora de pontuar.
+        """
+        pergunta = self.pergunta_atual
+        if pergunta is None:
+            return None
+        return {
+            'tipo': 'pergunta',
+            'indice': self.current_question_index,
+            'total': len(self.perguntas),
+            'texto': pergunta['text'],
+            'imagem': pergunta.get('image'),
+            # tempo e o total da pergunta; restante e de onde o cronometro parte.
+            # Numa pergunta nova os dois batem; para quem chega no meio, nao.
+            'tempo': pergunta['time_limit'],
+            'restante': self.segundos_restantes,
+            'alternativas': [opcao['text'] for opcao in pergunta['options']],
+        }
 
     def encerrar(self):
         """Fecha a partida e devolve o PIN para circulacao."""

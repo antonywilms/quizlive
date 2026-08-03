@@ -281,9 +281,49 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
       - Ao entrar, host recebe push com lista atualizada de jogadores
       - Botão "Iniciar jogo" liberado quando há pelo menos 1 jogador
 
-- [ ] Passo 11 — Loop do jogo (WebSocket + Redis)
+- [ ] Passo 11 — Loop do jogo (WebSocket)  ← em andamento
+      DECIDIDO em 03/08/2026: o estado da partida fica no POSTGRES, não no Redis.
+      Ver CLAUDE.md para o raciocínio. Em resumo: com WebSocket a escrita é
+      proporcional às respostas (~300 por partida), o Redis criaria uma segunda
+      fonte de verdade que evapora num reinício, e esta máquina não roda Redis —
+      seria construído às cegas. O Redis segue como channel layer.
+
+      Sub-passos:
+      - [x] 11a — Host inicia e a pergunta chega em todas as telas
+            - GameSession ganhou current_question_index e question_started_at
+              (migração 0002 do games). O segundo é o marco zero do cronômetro:
+              a velocidade é medida no SERVIDOR, porque o relógio do celular do
+              jogador não é confiável
+            - payload_pergunta() monta o que viaja para os navegadores e OMITE o
+              is_correct de cada alternativa. O snapshot tem essa informação, mas
+              ela não pode sair: o payload chega no navegador do jogador e a
+              resposta certa ficaria visível na aba de rede
+            - O consumer passou a RECEBER mensagens. Só o host inicia, e a
+              autorização vem de scope['user'] (preenchido pelo
+              AuthMiddlewareStack a partir do cookie), guardado no connect. Sem
+              essa checagem, um jogador iniciaria a partida mandando uma linha
+              pelo socket — o botão não aparece na tela dele, mas o socket está
+              aberto do mesmo jeito
+            - Iniciar duas vezes ou com a sala vazia é ignorado
+            - Quem conecta com a partida já rolando recebe a pergunta atual só
+              para si, sem incomodar os outros — cobre recarregar a página
+            - Espera e pergunta no mesmo documento, alternando qual está
+              escondida: telas separadas obrigariam a reabrir o WebSocket
+            - Cronômetro na tela é só visual; o que vale é o do servidor.
+              O payload leva `tempo` (total da pergunta) e `restante`, calculado
+              a partir de question_started_at. Mandar só o total dava um bug real
+              encontrado em teste com dois navegadores: o host que voltava para
+              o dashboard e reentrava via o cronômetro reiniciar do zero,
+              enquanto o do jogador seguia certo. É a demonstração prática de
+              por que o relógio pertence ao servidor
+            - Verificado: 30 checks, incluindo jogador tentando iniciar sendo
+              ignorado e a resposta certa não vazando no payload
+      - [ ] 11b — Jogador responde e o servidor valida
+      - [ ] 11c — Pontuação por acerto e velocidade, resultado da rodada
+      - [ ] 11d — Avançar entre perguntas até o fim
+
       O coração do tempo real:
-      - Estado ao vivo no Redis: pergunta atual, quem respondeu, placar, cronômetro
+      - Estado da partida: pergunta atual, quem respondeu, placar, cronômetro
       - Host clica "Iniciar" → servidor empurra pergunta 1 para todos
       - Jogador responde → servidor valida, calcula pontos (acerto × velocidade),
         atualiza placar no Redis, registra que esse jogador já respondeu

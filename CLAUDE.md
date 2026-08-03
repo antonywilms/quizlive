@@ -29,8 +29,21 @@ participantes entram por PIN e jogam em tempo real.
 
 ## Arquitetura em uma olhada
 - Permanente no Postgres: usuários, quizzes, perguntas, histórico das partidas.
-- Estado ao vivo no Redis durante a partida (quem entrou, pergunta atual,
-  placar). O banco só é tocado no início e no fim da partida.
+- O estado da partida em andamento também vive no Postgres — pergunta atual,
+  quando ela começou, respostas e placar. Isto MUDOU em 03/08/2026; o plano
+  original era Redis, e a mudança tem razão de ser:
+  - A ideia de "Redis para o estado ao vivo" nasceu contra o projeto antigo, que
+    consultava o banco uma vez por segundo POR JOGADOR. Com WebSocket a escrita
+    passa a ser proporcional às respostas reais: 30 jogadores × 10 perguntas =
+    300 gravações numa partida inteira. É menos do que o dashboard faz ao abrir.
+  - Manter no Redis criaria uma segunda fonte de verdade para sincronizar no
+    fim, e o estado evaporaria se o processo reiniciasse no meio da partida.
+  - Fecha a diferença entre desenvolvimento e produção: esta máquina não roda
+    Redis, então o estado no Redis seria construído e testado às cegas.
+  Se um dia a escrita virar gargalo de verdade (medido, não suposto), dá para
+  mover o placar corrente para o Redis sem mexer no resto.
+- Redis segue indispensável como CHANNEL LAYER, entregando mensagem entre
+  conexões WebSocket. Isso não mudou — só o armazenamento do estado mudou.
 
 ## Estrutura
 - config/ — settings, urls, asgi, wsgi (a "fiação"; ASGI por causa do Channels).

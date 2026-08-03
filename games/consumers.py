@@ -56,9 +56,28 @@ class GameConsumer(AsyncWebsocketConsumer):
             return
 
         self.partida_pk = partida.pk
+
+        # Quem manda na partida. O AuthMiddlewareStack do asgi.py preenche
+        # scope['user'] a partir do cookie de sessao, entao o host chega
+        # autenticado e os jogadores chegam anonimos. Guardar isso aqui, no
+        # momento da conexao, evita reconsultar a cada mensagem — e impede que
+        # um jogador se declare host mandando qualquer coisa pelo socket.
+        usuario = self.scope.get('user')
+        self.eh_host = bool(
+            usuario and usuario.is_authenticated and usuario.pk == partida.host_id
+        )
+
         # channel_name e o endereco unico desta conexao, gerado pelo Channels.
         await self.channel_layer.group_add(self.grupo, self.channel_name)
         await self.accept()
+
+        if partida.status == GameSession.Status.ACTIVE:
+            # Partida ja rolando: quem chega (ou recarrega a pagina) recebe a
+            # pergunta atual so para si, sem incomodar os outros.
+            payload = await self._payload_pergunta()
+            if payload:
+                await self.send(text_data=json.dumps(payload))
+            return
 
         # Transmite para o GRUPO, nao so para quem acabou de chegar: e assim que
         # a tela do host descobre que entrou gente. O recem-chegado tambem
@@ -72,9 +91,27 @@ class GameConsumer(AsyncWebsocketConsumer):
             await self.channel_layer.group_discard(grupo, self.channel_name)
 
     async def receive(self, text_data=None, bytes_data=None):
-        # No 10c a sala so escuta. Iniciar o jogo, empurrar pergunta e receber
-        # resposta entram no Passo 11.
-        pass
+        try:
+            mensagem = json.loads(text_data or '{}')
+        except ValueError:
+            return
+
+        acao = mensagem.get('acao')
+
+        if acao == 'iniciar':
+            # So o host inicia. Sem esta checagem, qualquer jogador comecaria a
+            # partida mandando uma linha pelo socket — o navegador dele nao
+            # mostra o botao, mas o socket esta aberto do mesmo jeito.
+            if not self.eh_host:
+                return
+            payload = await self._iniciar_partida()
+            if payload:
+                await self.channel_layer.group_send(
+                    self.grupo, {'type': 'pergunta.nova', 'payload': payload}
+                )
+
+    async def pergunta_nova(self, event):
+        await self.send(text_data=json.dumps(event['payload']))
 
     async def lobby_update(self, event):
         """Entrega a mensagem do grupo para o navegador.
@@ -113,6 +150,22 @@ class GameConsumer(AsyncWebsocketConsumer):
             .order_by('-created_at')
             .first()
         )
+
+    @database_sync_to_async
+    def _iniciar_partida(self):
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        if partida is None or partida.status != GameSession.Status.WAITING:
+            # Ja comecou (dois cliques, ou duas abas do host) — nao reinicia.
+            return None
+        if not partida.participants.exists():
+            return None
+        partida.iniciar()
+        return partida.payload_pergunta()
+
+    @database_sync_to_async
+    def _payload_pergunta(self):
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        return partida.payload_pergunta() if partida else None
 
     @database_sync_to_async
     def _listar_jogadores(self):

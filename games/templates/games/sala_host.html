@@ -13,7 +13,29 @@
   Voltar para Meus Quizzes
 </a>
 
-<div class="grid gap-6 lg:grid-cols-3">
+{% comment %}
+Duas telas no mesmo documento: o lobby e a pergunta. Trocar de tela é só
+alternar qual das duas está escondida — assim o WebSocket não precisa ser
+reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
+{% endcomment %}
+<div id="tela-pergunta" class="hidden">
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-6 py-10">
+      <div class="flex items-center justify-between text-sm text-neutral/60">
+        <span id="p-posicao"></span>
+        <span id="p-tempo" class="font-semibold text-primary"></span>
+      </div>
+
+      <h2 id="p-texto" class="text-2xl lg:text-3xl font-bold text-neutral text-center"></h2>
+
+      <img id="p-imagem" alt="" class="hidden max-h-64 mx-auto rounded-lg object-contain">
+
+      <ul id="p-alternativas" class="grid gap-3 sm:grid-cols-2"></ul>
+    </div>
+  </div>
+</div>
+
+<div id="tela-lobby" class="grid gap-6 lg:grid-cols-3">
 
   {# ── PIN: o que fica projetado na tela para a sala ────────────────────────── #}
   <div class="lg:col-span-2 card bg-base-100 border border-base-300 shadow-sm">
@@ -123,6 +145,56 @@
     const botao = document.getElementById('btn-iniciar');
     const aviso = document.getElementById('aviso-sem-jogador');
 
+    const telaLobby = document.getElementById('tela-lobby');
+    const telaPergunta = document.getElementById('tela-pergunta');
+    const pPosicao = document.getElementById('p-posicao');
+    const pTempo = document.getElementById('p-tempo');
+    const pTexto = document.getElementById('p-texto');
+    const pImagem = document.getElementById('p-imagem');
+    const pAlternativas = document.getElementById('p-alternativas');
+
+    const CORES = ['bg-primary', 'bg-secondary', 'bg-accent', 'bg-neutral',
+                   'bg-primary', 'bg-secondary'];
+    let cronometro = null;
+
+    function mostrarPergunta(d) {
+      telaLobby.classList.add('hidden');
+      telaPergunta.classList.remove('hidden');
+
+      pPosicao.textContent = 'Pergunta ' + (d.indice + 1) + ' de ' + d.total;
+      pTexto.textContent = d.texto;
+
+      if (d.imagem) {
+        pImagem.src = d.imagem;
+        pImagem.classList.remove('hidden');
+      } else {
+        pImagem.classList.add('hidden');
+      }
+
+      pAlternativas.replaceChildren();
+      d.alternativas.forEach(function (texto, i) {
+        const li = document.createElement('li');
+        li.className = 'rounded-lg p-4 text-white font-medium ' + CORES[i % CORES.length];
+        // textContent: o texto vem do quiz, mas mantemos a mesma disciplina do
+        // apelido — nada que venha de dado é interpretado como HTML.
+        li.textContent = texto;
+        pAlternativas.appendChild(li);
+      });
+
+      // Parte do RESTANTE que o servidor calculou, não do total da pergunta.
+      // Numa pergunta nova os dois são iguais; para quem recarrega no meio, não
+      // — e usar o total faria o cronômetro desta tela reiniciar sozinho.
+      // Cronômetro aqui é só visual: quem mede o tempo que vale é o servidor.
+      let restante = d.restante != null ? d.restante : d.tempo;
+      pTempo.textContent = restante + 's';
+      clearInterval(cronometro);
+      cronometro = setInterval(function () {
+        restante -= 1;
+        pTempo.textContent = Math.max(restante, 0) + 's';
+        if (restante <= 0) clearInterval(cronometro);
+      }, 1000);
+    }
+
     function pintar(jogadores) {
       contador.textContent = jogadores.length;
 
@@ -161,15 +233,24 @@
     const url = protocolo + '://' + location.host + '/ws/partida/{{ partida.pin }}/';
 
     let tentativas = 0;
+    let socket = null;
+
+    botao.addEventListener('click', function () {
+      if (botao.classList.contains('btn-disabled')) return;
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify({ acao: 'iniciar' }));
+    });
 
     function conectar() {
       const ws = new WebSocket(url);
+      socket = ws;
 
       ws.onopen = function () { tentativas = 0; };
 
       ws.onmessage = function (evento) {
         const dados = JSON.parse(evento.data);
         if (dados.tipo === 'lobby') pintar(dados.jogadores);
+        else if (dados.tipo === 'pergunta') mostrarPergunta(dados);
       };
 
       // Reconecta com espera crescente. Sem isso, uma queda de rede deixaria a

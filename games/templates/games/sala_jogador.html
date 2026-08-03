@@ -3,7 +3,29 @@
 {% block title %}Aguardando — QuizLive{% endblock %}
 
 {% block content %}
-<div class="w-full max-w-sm text-center">
+
+{% comment %}
+Espera e pergunta no mesmo documento, pelo mesmo motivo da tela do host: trocar
+de tela sem reabrir o WebSocket.
+{% endcomment %}
+<div id="tela-pergunta" class="hidden w-full max-w-sm">
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-4">
+      <div class="flex items-center justify-between text-xs text-neutral/60">
+        <span id="p-posicao"></span>
+        <span id="p-tempo" class="font-semibold text-primary"></span>
+      </div>
+
+      <h2 id="p-texto" class="text-lg font-bold text-neutral text-center"></h2>
+
+      <img id="p-imagem" alt="" class="hidden max-h-40 mx-auto rounded-lg object-contain">
+
+      <div id="p-alternativas" class="grid gap-2"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tela-espera" class="w-full max-w-sm text-center">
 
   <div class="card bg-base-100 border border-base-300 shadow-sm">
     <div class="card-body items-center gap-4 py-10">
@@ -57,6 +79,57 @@
 <script>
   (function () {
     const contagem = document.getElementById('contagem');
+
+    const telaEspera = document.getElementById('tela-espera');
+    const telaPergunta = document.getElementById('tela-pergunta');
+    const pPosicao = document.getElementById('p-posicao');
+    const pTempo = document.getElementById('p-tempo');
+    const pTexto = document.getElementById('p-texto');
+    const pImagem = document.getElementById('p-imagem');
+    const pAlternativas = document.getElementById('p-alternativas');
+
+    const CORES = ['bg-primary', 'bg-secondary', 'bg-accent', 'bg-neutral',
+                   'bg-primary', 'bg-secondary'];
+    let cronometro = null;
+
+    function mostrarPergunta(d) {
+      telaEspera.classList.add('hidden');
+      telaPergunta.classList.remove('hidden');
+
+      pPosicao.textContent = 'Pergunta ' + (d.indice + 1) + ' de ' + d.total;
+      pTexto.textContent = d.texto;
+
+      if (d.imagem) {
+        pImagem.src = d.imagem;
+        pImagem.classList.remove('hidden');
+      } else {
+        pImagem.classList.add('hidden');
+      }
+
+      pAlternativas.replaceChildren();
+      d.alternativas.forEach(function (texto, i) {
+        // No 11a as alternativas ainda não são clicáveis: responder é o 11b.
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.disabled = true;
+        b.className = 'rounded-lg p-4 text-white font-medium text-left ' +
+                      CORES[i % CORES.length];
+        b.textContent = texto;
+        pAlternativas.appendChild(b);
+      });
+
+      // Parte do RESTANTE calculado pelo servidor, não do total da pergunta:
+      // senão recarregar no meio reiniciaria o cronômetro desta tela.
+      let restante = d.restante != null ? d.restante : d.tempo;
+      pTempo.textContent = restante + 's';
+      clearInterval(cronometro);
+      cronometro = setInterval(function () {
+        restante -= 1;
+        pTempo.textContent = Math.max(restante, 0) + 's';
+        if (restante <= 0) clearInterval(cronometro);
+      }, 1000);
+    }
+
     const protocolo = location.protocol === 'https:' ? 'wss' : 'ws';
     const url = protocolo + '://' + location.host + '/ws/partida/{{ partida.pin }}/';
 
@@ -77,6 +150,11 @@
           // Duplicar isso aqui seria uma segunda fonte de verdade.
           acabou = true;
           location.reload();
+          return;
+        }
+
+        if (dados.tipo === 'pergunta') {
+          mostrarPergunta(dados);
           return;
         }
 
