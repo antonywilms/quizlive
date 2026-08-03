@@ -1,0 +1,63 @@
+{% comment %}
+Cabeça compartilhada por base.html e base_login.html.
+
+Existe porque o <head> estava DUPLICADO nos dois: quando o base.html migrou para
+o Tailwind v4, o base_login.html ficou no v3 e a tela de login herdou de volta o
+bug dos botões sem borda e sem fundo. Um arquivo só elimina essa divergência.
+
+Não inclui o <title>: um {% templatetag openblock %} block {% templatetag closeblock %}
+declarado dentro de um include NÃO pode ser sobrescrito pelo template filho, então
+o título fica em cada base.
+
+Tailwind v4 (build de navegador) é o par correto do DaisyUI 5. O v3 emitia CSS
+sem cascade layer, e pela spec CSS sem layer sempre vence CSS em layer — então o
+preflight dele (border-width: 0 no *, background-color: transparent em button)
+apagava borda e fundo de todo componente do DaisyUI, que vive em @layer daisyui.
+No v4 tudo sai em layer, a ordem se resolve e o preflight fica ligado.
+
+A ordem importa: o daisyui.css vem antes do script do Tailwind, para as layers
+dele serem declaradas primeiro. E a config do v4 é por CSS (@theme), não pelo
+objeto tailwind.config, que era do v3 e é ignorado.
+{% endcomment %}
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+<style type="text/tailwindcss">
+  @theme { --font-sans: Inter, sans-serif; }
+</style>
+
+<style>
+  /* Só o que pertence à NOSSA paleta. Todo o resto (info, warning, raios,
+     tamanhos, --border, --depth) o DaisyUI já declara em :root — e como
+     <html> é o :root, aqueles valores valem mesmo com data-theme="quizlive".
+     Repetir criaria duas fontes de verdade sem ganho.
+     Os pares -content ficam porque aí o padrão do DaisyUI erraria: na paleta
+     Monday, secondary virou verde e accent virou vermelho, enquanto o -content
+     padrão dele é pensado para o rosa e o teal originais — o badge "Ativo"
+     sairia com texto rosa-claro sobre verde. */
+  [data-theme="quizlive"] {
+    --color-primary: oklch(47.4% 0.152 281.6);   /* #6C5FC7 roxo */
+    --color-primary-content: oklch(100% 0 0);
+    --color-secondary: oklch(73.2% 0.2 156.7);   /* #00C875 verde */
+    --color-secondary-content: #FFFFFF;
+    --color-accent: oklch(56.8% 0.21 22.4);      /* #E2445C vermelho */
+    --color-accent-content: #FFFFFF;
+    --color-base-100: oklch(100% 0 0);           /* fundo */
+    --color-base-200: oklch(96.6% 0.006 264.5);  /* #F5F6F8 cards/sidebar */
+    --color-base-300: oklch(91.8% 0.012 264.5);  /* #E6E9EF bordas */
+    --color-base-content: #323338;               /* texto principal */
+    --color-neutral: oklch(26.5% 0.012 264.5);   /* #323338 */
+    --color-neutral-content: #FFFFFF;
+    --color-success: #00C875;                    /* acerto, no jogo */
+    --color-success-content: #FFFFFF;
+    --color-error: #E2445C;                      /* erro, no jogo */
+    --color-error-content: #FFFFFF;
+  }
+
+  body { font-family: 'Inter', sans-serif; }
+</style>

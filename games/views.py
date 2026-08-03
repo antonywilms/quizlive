@@ -1,13 +1,20 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import IntegrityError
 from django.http import Http404
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views import View
-from django.views.generic import DetailView
+from django.views.generic import DetailView, FormView
 
 from quizzes.models import Quiz
 
-from .models import GameSession
+from .forms import EntrarPartidaForm
+from .models import GameSession, Participant
+
+# Chave da sessao do navegador que guarda quem o jogador e. Ele nao tem conta,
+# entao e isso que o identifica entre uma requisicao e outra.
+CHAVE_JOGADOR = 'participant_id'
 
 
 class AbrirPartidaView(LoginRequiredMixin, View):
@@ -89,3 +96,64 @@ class SalaHostView(LoginRequiredMixin, DetailView):
         if partida is None:
             raise Http404('Partida não encontrada.')
         return partida
+
+
+# ── Lado do jogador ──────────────────────────────────────────────────────────
+# Estas duas views sao PUBLICAS: o jogador nao tem conta. Quem ele e fica na
+# sessao do navegador, gravada quando ele entra com PIN e apelido.
+
+class EntrarView(FormView):
+    """Tela publica de entrada: PIN + apelido."""
+
+    template_name = 'games/entrar.html'
+    form_class = EntrarPartidaForm
+
+    def get_initial(self):
+        # Permite chegar por /jogar/?pin=123456, util para link ou QR code.
+        return {'pin': self.request.GET.get('pin', '')}
+
+    def form_valid(self, form):
+        partida = form.cleaned_data['partida']
+        try:
+            jogador = Participant.objects.create(
+                session=partida, nickname=form.cleaned_data['nickname']
+            )
+        except IntegrityError:
+            # Dois jogadores enviaram o mesmo apelido ao mesmo tempo e passaram
+            # os dois pela checagem do formulario. A constraint do banco barrou
+            # o segundo — e aqui isso vira mensagem em vez de erro 500.
+            form.add_error('nickname', 'Esse apelido acabou de ser usado. Escolha outro.')
+            return self.form_invalid(form)
+
+        self.request.session[CHAVE_JOGADOR] = jogador.pk
+        return redirect('games:sala_jogador', pin=partida.pin)
+
+
+class SalaJogadorView(View):
+    """Onde o jogador espera o host iniciar."""
+
+    def get(self, request, pin):
+        jogador_id = request.session.get(CHAVE_JOGADOR)
+        jogador = (
+            Participant.objects.filter(pk=jogador_id, session__pin=pin)
+            .select_related('session')
+            .first()
+            if jogador_id
+            else None
+        )
+
+        # Sem identificacao valida para esta sala, volta para a entrada com o
+        # PIN ja preenchido — assim quem limpou os cookies so redigita o apelido.
+        if jogador is None:
+            messages.info(request, 'Entre com seu apelido para participar.')
+            return redirect(f"{reverse('games:entrar')}?pin={pin}")
+
+        partida = jogador.session
+        if partida.status == GameSession.Status.FINISHED:
+            messages.info(request, 'Essa partida foi encerrada.')
+            return redirect('games:entrar')
+
+        return render(request, 'games/sala_jogador.html', {
+            'partida': partida,
+            'jogador': jogador,
+        })

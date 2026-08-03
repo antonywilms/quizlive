@@ -1,0 +1,52 @@
+{% extends "base_login.html" %}
+
+{% block title %}Entrar na partida — QuizLive{% endblock %}
+
+{% block content %}
+<div class="w-full max-w-sm">
+  <div class="text-center mb-6">
+    <h1 class="text-3xl font-bold text-primary">QuizLive</h1>
+    <p class="text-sm text-neutral/60 mt-1">Entre na partida</p>
+  </div>
+
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-4">
+      <form method="post" novalidate class="flex flex-col gap-4">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-error">
+            {% for erro in form.non_field_errors %}<span>{{ erro }}</span>{% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="form-control">
+          <label class="label" for="{{ form.pin.id_for_label }}">
+            <span class="label-text font-medium">{{ form.pin.label }}</span>
+          </label>
+          {{ form.pin }}
+          {% for erro in form.pin.errors %}
+            <span class="text-sm text-error mt-1">{{ erro }}</span>
+          {% endfor %}
+        </div>
+
+        <div class="form-control">
+          <label class="label" for="{{ form.nickname.id_for_label }}">
+            <span class="label-text font-medium">{{ form.nickname.label }}</span>
+          </label>
+          {{ form.nickname }}
+          {% for erro in form.nickname.errors %}
+            <span class="text-sm text-error mt-1">{{ erro }}</span>
+          {% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-primary w-full">Entrar</button>
+      </form>
+    </div>
+  </div>
+
+  <p class="text-center text-xs text-neutral/50 mt-4">
+    O PIN aparece na tela de quem está apresentando.
+  </p>
+</div>
+{% endblock %}

@@ -216,8 +216,26 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
               barrado, não duplicar sala aberta, isolamento entre hosts, PIN
               voltando a circular após encerrar, e a varredura não tocando em
               sala recente nem em partida que já começou
-      - [ ] 10b — Tela do jogador: entrar com PIN + apelido  ← próximo
-      - [ ] 10c — GameConsumer: lista de jogadores ao vivo, sem recarregar
+      - [x] 10b — Tela do jogador: entrar com PIN + apelido
+            - Primeiras páginas PÚBLICAS do projeto: /jogar/ e /jogar/<pin>/.
+              O jogador não tem conta; quem ele é fica na sessão do navegador
+            - As rotas do games passaram a declarar o próprio prefixo (o app tem
+              rotas em dois lugares: /partidas/ do host e /jogar/ do jogador)
+            - Recusa PIN inexistente, partida já começada e partida encerrada
+            - Apelido repetido checado com iexact (mais amigável que a constraint
+              exata do banco); a constraint segue como defesa contra corrida
+              entre dois envios simultâneos, e o IntegrityError vira mensagem
+            - /jogar/?pin=123456 pré-preenche, útil para link ou QR code
+            - A contagem de jogadores foi deliberadamente OMITIDA desta tela:
+              seria calculada uma vez na renderização e congelaria. Quem entrasse
+              cedo leria "1 jogador" para sempre. Volta no 10c, ao vivo
+            - BUG ENCONTRADO E CORRIGIDO no caminho: base_login.html nunca tinha
+              sido migrado para o Tailwind v4 — a tela de login estava com os
+              botões sem fundo e inputs sem borda. Causa: o <head> estava
+              duplicado nos dois bases. Extraído para templates/_head_css.html,
+              o que impede a divergência de voltar
+            - Verificado: 35 checks
+      - [ ] 10c — GameConsumer: lista de jogadores ao vivo, sem recarregar  ← próximo
 
       Primeira parte do jogo ao vivo:
       - Host cria partida → GameSession gravada → PIN exibido na tela

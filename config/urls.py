@@ -7,7 +7,9 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('django.contrib.auth.urls')),
     path('quizzes/', include('quizzes.urls', namespace='quizzes')),
-    path('partidas/', include('games.urls', namespace='games')),
+    # Sem prefixo aqui: o games declara os proprios caminhos, porque tem rotas em
+    # dois lugares — /partidas/ (host, com login) e /jogar/ (jogador, publica).
+    path('', include('games.urls', namespace='games')),
 ]
 
 if settings.DEBUG:

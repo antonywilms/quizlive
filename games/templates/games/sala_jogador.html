@@ -1,0 +1,45 @@
+{% extends "base_login.html" %}
+
+{% block title %}Aguardando — QuizLive{% endblock %}
+
+{% block content %}
+<div class="w-full max-w-sm text-center">
+
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body items-center gap-4 py-10">
+
+      <div class="w-16 h-16 rounded-full bg-primary/10 text-primary text-2xl
+                  font-bold flex items-center justify-center">
+        {{ jogador.nickname|first|upper }}
+      </div>
+
+      <div>
+        <p class="text-xl font-semibold text-neutral">{{ jogador.nickname }}</p>
+        <p class="text-sm text-neutral/60 mt-1">Você está na partida</p>
+      </div>
+
+      {% comment %}
+      Só o que NÃO muda: título e PIN. A contagem de jogadores ficou de fora de
+      propósito — ela seria calculada uma vez, na renderização, e congelaria.
+      Quem entrasse cedo leria "1 jogador" para sempre e concluiria que está
+      sozinho, o que é pior do que não mostrar nada. Ela volta no 10c, quando o
+      WebSocket puder atualizá-la de verdade.
+      {% endcomment %}
+      <div class="border-t border-base-300 w-full pt-4">
+        <p class="font-medium text-neutral">{{ partida.quiz_snapshot.title }}</p>
+        <p class="text-xs text-neutral/50 mt-1">PIN {{ partida.pin }}</p>
+      </div>
+
+      <div class="flex items-center gap-2 text-sm text-neutral/60 mt-2">
+        <span class="loading loading-dots loading-sm text-primary"></span>
+        Aguardando o início
+      </div>
+
+    </div>
+  </div>
+
+  <p class="text-xs text-neutral/40 mt-4">
+    Em construção: a tela ainda não avança sozinha (chega no sub-passo 10c).
+  </p>
+</div>
+{% endblock %}

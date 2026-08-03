@@ -4,9 +4,17 @@ from . import views
 
 app_name = 'games'
 
+# O prefixo mora aqui, e nao no config/urls.py, porque este app tem rotas em dois
+# lugares: /partidas/ e do host (exige login) e /jogar/ e do jogador (publica,
+# curta o bastante para ser digitada no celular).
 urlpatterns = [
-    # Criar partida e POST de proposito: muda o estado do sistema.
-    path('nova/<int:quiz_pk>/', views.AbrirPartidaView.as_view(), name='abrir'),
-    path('<str:pin>/encerrar/', views.EncerrarPartidaView.as_view(), name='encerrar'),
-    path('<str:pin>/', views.SalaHostView.as_view(), name='sala_host'),
+    # Host
+    # Criar e encerrar sao POST de proposito: mudam o estado do sistema.
+    path('partidas/nova/<int:quiz_pk>/', views.AbrirPartidaView.as_view(), name='abrir'),
+    path('partidas/<str:pin>/encerrar/', views.EncerrarPartidaView.as_view(), name='encerrar'),
+    path('partidas/<str:pin>/', views.SalaHostView.as_view(), name='sala_host'),
+
+    # Jogador (publico)
+    path('jogar/', views.EntrarView.as_view(), name='entrar'),
+    path('jogar/<str:pin>/', views.SalaJogadorView.as_view(), name='sala_jogador'),
 ]
