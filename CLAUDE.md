@@ -131,13 +131,25 @@ participantes entram por PIN e jogam em tempo real.
   `btn-error` (cheio) ou `btn-outline btn-error`.
 
 ## Comandos
-- Ativar ambiente (Windows): `C:\venvs\quizlive\Scripts\Activate.ps1`
+
+O terminal usado é o **Git Bash**, não o PowerShell. Isso muda a sintaxe de todo
+comando com caminho: `/c/pgsql/bin/...`, com barra normal. No bash a `\` é
+caractere de escape, então `C:\pgsql\bin\pg_ctl` vira `C:pgslbinpg_ctl` e dá
+"command not found". Cmdlets do PowerShell (`Start-Process`, `Get-ChildItem`)
+também não existem lá; para segundo plano é `&` no fim da linha. Ao sugerir
+comando para o usuário, escrever na forma do Git Bash.
+Comandos que escondem digitação (`createsuperuser`, `changepassword`) travam no
+MinTTY; prefixar com `winpty`.
+
+- Ativar ambiente: `source /c/venvs/quizlive/Scripts/activate`
+  (sem `.ps1` — aquele é o ativador do PowerShell)
+- Equivalente no PowerShell: `C:\venvs\quizlive\Scripts\Activate.ps1`
   O venv fica FORA do repo de propósito: o projeto vive numa pasta sincronizada com a nuvem, e
   sincronizar as ~20 mil arquivos de um venv deixa o pip lento e pode travar
   arquivos no meio da instalação.
 - Python do projeto: 3.13 (igual ao `.python-version` / Railway).
-- Subir o Postgres: `C:\pgsql\bin\pg_ctl -D C:\pgdata -l C:\pgdata\server.log start`
-  Parar: `C:\pgsql\bin\pg_ctl -D C:\pgdata stop`
+- Subir o Postgres: `/c/pgsql/bin/pg_ctl -D /c/pgdata -l /c/pgdata/server.log start`
+  Parar: `/c/pgsql/bin/pg_ctl -D /c/pgdata stop`
   NAO é serviço do Windows — não sobe sozinho no boot, precisa desse comando a
   cada sessão. Foi instalado pelos binários .zip do EDB sem o instalador (que registraria um serviço do Windows). Binários em C:\pgsql, dados em C:\pgdata.
 - Rodar: `python manage.py runserver`
@@ -145,9 +157,20 @@ participantes entram por PIN e jogam em tempo real.
 
 ## Restrições desta máquina
 - Nada de instalador nem de serviço do Windows neste ambiente. Preferir binários portáteis / instalação por usuário.
-- Redis ainda não instalado (Memurai e WSL dependem de instalador). Enquanto
-  os consumers não existirem, `CHANNEL_LAYERS` pode usar
-  `channels.layers.InMemoryChannelLayer` em desenvolvimento. Produção segue Redis.
+- Redis local está DESCARTADO nesta máquina. Memurai e WSL dependem de
+  instalador, e os binários portáteis do Redis 7.4 (build msys2) não rodam a
+  partir do Git Bash aqui: o sintoma é
+  `child_info::sync: wait failed, pid 0, Win32 error 6`.
+  A pista de que não é firewall: o `redis-cli` falha do mesmo jeito, e ele não
+  abre porta nenhuma.
+  Então `development.py` usa `channels.layers.InMemoryChannelLayer` e
+  `production.py` mantém `RedisChannelLayer` com o REDIS_URL do Railway.
+  `base.py` NÃO declara CHANNEL_LAYERS de propósito: sem padrão, esquecer de
+  configurar dá erro explícito em vez de cair na camada em memória, que quebra
+  em produção (vários processos, cada um com seu próprio mural).
+  Conferir a qualquer momento: `python manage.py checar_canal`.
+  Risco a lembrar: como o Redis não está no caminho em desenvolvimento, um erro
+  de configuração dele só apareceria no primeiro deploy.
 - PowerShell 5.1 escreve UTF-8 COM BOM por padrão, e BOM quebra arquivos de
   config lidos por outras ferramentas (já quebrou o pg_hba.conf; é a causa do
   requirements.txt ter virado UTF-16). Ao gerar arquivos, forçar UTF-8 sem BOM.

@@ -180,13 +180,12 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
       - Migração
 
 - [ ] Passo 10 — Sala de espera via WebSocket (substituir EchoConsumer)
-      DECISÃO PENDENTE antes de começar: este passo é o primeiro que precisa de
-      channel layer de verdade (grupos por PIN), e esta máquina não tem Redis nem
-      pode instalar Memurai. Opções:
-        a) InMemoryChannelLayer em development.py — zero instalação, funciona em
-           processo único, suficiente pra desenvolver. Produção segue Redis.
-        b) Redis portátil ou em container, se aparecer um caminho que funcione aqui.
-      Recomendado: (a), mantendo production.py com RedisChannelLayer intacto.
+      DECIDIDO em 02/08/2026: InMemoryChannelLayer em development.py,
+      RedisChannelLayer em production.py. A opção (b), Redis portátil, foi
+      testada e descartada: os binários do Redis 7.4 não rodam a partir do Git
+      Bash nesta máquina.
+      Ver CLAUDE.md para os sintomas, que enganam (parecem firewall e não são).
+      Verificar com `python manage.py checar_canal`.
 
       Primeira parte do jogo ao vivo:
       - Host cria partida → GameSession gravada → PIN exibido na tela

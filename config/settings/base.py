@@ -16,14 +16,11 @@ INSTALLED_APPS = [
     'games',
 ]
 
-CHANNEL_LAYERS = {
-    'default': {
-        'BACKEND': 'channels_redis.core.RedisChannelLayer',
-        'CONFIG': {
-            'hosts': [('127.0.0.1', 6379)],
-        },
-    },
-}
+# CHANNEL_LAYERS fica de proposito FORA daqui: cada ambiente declara o seu.
+# development.py usa InMemoryChannelLayer e production.py usa RedisChannelLayer
+# a partir do REDIS_URL do Railway. Sem um padrao aqui, esquecer de configurar
+# da erro explicito, em vez de cair silenciosamente na camada em memoria — que
+# funciona no runserver e quebra em producao, onde ha varios processos.
 
 AUTH_USER_MODEL = 'accounts.User'
 
