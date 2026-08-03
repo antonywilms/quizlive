@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}PIN {{ partida.pin }} — QuizLive{% endblock %}
+
+{% block content %}
+
+<a href="{% url 'quizzes:list' %}"
+   class="inline-flex items-center gap-1 text-sm text-neutral/60 hover:text-primary mb-4">
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+       stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+  </svg>
+  Voltar para Meus Quizzes
+</a>
+
+<div class="grid gap-6 lg:grid-cols-3">
+
+  {# ── PIN: o que fica projetado na tela para a sala ────────────────────────── #}
+  <div class="lg:col-span-2 card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body items-center text-center py-10 gap-2">
+      <p class="text-sm text-neutral/60">Entre em <strong>quizlive</strong> e digite o PIN</p>
+
+      <p class="text-6xl lg:text-7xl font-bold tracking-[0.2em] text-primary my-4">
+        {{ partida.pin }}
+      </p>
+
+      <h1 class="text-lg font-semibold text-neutral">{{ partida.quiz_snapshot.title }}</h1>
+      <p class="text-sm text-neutral/60">
+        {% with total=partida.perguntas|length %}
+          {% if total == 1 %}1 pergunta{% else %}{{ total }} perguntas{% endif %}
+        {% endwith %}
+      </p>
+    </div>
+  </div>
+
+  {# ── Quem já entrou ───────────────────────────────────────────────────────── #}
+  <div class="card bg-base-100 border border-base-300 shadow-sm h-fit">
+    <div class="card-body gap-4">
+      <div class="flex items-baseline justify-between">
+        <h2 class="font-semibold text-neutral">Jogadores</h2>
+        <span class="badge badge-secondary badge-sm">{{ partida.participants.count }}</span>
+      </div>
+
+      {% if partida.participants.all %}
+        <ul class="flex flex-col gap-2">
+          {% for jogador in partida.participants.all %}
+            <li class="flex items-center gap-2 text-sm">
+              <span class="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs
+                           font-semibold flex items-center justify-center shrink-0">
+                {{ jogador.nickname|first|upper }}
+              </span>
+              <span class="text-neutral">{{ jogador.nickname }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-sm text-neutral/50 py-4 text-center">
+          Ninguém entrou ainda.
+        </p>
+      {% endif %}
+
+      <div class="border-t border-base-300 pt-4 flex flex-col gap-2">
+        {% if partida.participants.exists %}
+          <button class="btn btn-primary w-full">Iniciar jogo</button>
+        {% else %}
+          <button class="btn btn-primary w-full btn-disabled" aria-disabled="true">
+            Iniciar jogo
+          </button>
+          <p class="text-xs text-neutral/50 text-center">
+            Liberado quando houver pelo menos um jogador.
+          </p>
+        {% endif %}
+
+        <button type="button" class="btn btn-outline btn-error btn-sm w-full"
+                onclick="document.getElementById('modal-encerrar').showModal()">
+          Encerrar partida
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% comment %}
+Sub-passo 10a: a lista acima é estática — só atualiza se você recarregar. O
+WebSocket que a faz crescer sozinha entra no 10c, junto com o GameConsumer.
+{% endcomment %}
+<p class="text-xs text-neutral/40 mt-6">
+  Em construção: a lista ainda não atualiza sozinha (chega no sub-passo 10c).
+</p>
+
+<dialog id="modal-encerrar" class="modal">
+  <div class="modal-box">
+    <h3 class="text-lg font-bold text-neutral">Encerrar partida</h3>
+    <p class="py-4 text-sm text-neutral/70">
+      A sala <strong>{{ partida.pin }}</strong> será fechada e ninguém mais poderá
+      entrar com esse PIN.
+      {% if partida.participants.exists %}
+        {% with total=partida.participants.count %}
+          {% if total == 1 %}1 jogador está{% else %}{{ total }} jogadores estão{% endif %}
+          na sala esperando.
+        {% endwith %}
+      {% endif %}
+      Esta ação não pode ser desfeita.
+    </p>
+    <div class="modal-action">
+      <form method="dialog"><button class="btn btn-outline">Cancelar</button></form>
+      <form method="post" action="{% url 'games:encerrar' partida.pin %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-error">Encerrar</button>
+      </form>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>fechar</button></form>
+</dialog>
+
+{% endblock %}

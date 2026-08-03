@@ -187,6 +187,38 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
       Ver CLAUDE.md para os sintomas, que enganam (parecem firewall e não são).
       Verificar com `python manage.py checar_canal`.
 
+      - [x] 10a — Abrir partida e sala do host
+            - AbrirPartidaView (POST, nunca GET: criar partida muda estado, e um
+              link visitado duas vezes ou pré-carregado criaria sala fantasma)
+            - Recusa quiz sem perguntas, com mensagem, e devolve para a tela de
+              perguntas
+            - Se já existe partida aberta do mesmo quiz, volta para ela em vez de
+              criar outra — senão cada clique deixaria uma sala órfã ocupando PIN
+            - SalaHostView: PIN grande, título, contagem e lista de jogadores.
+              Botão "Iniciar jogo" desabilitado enquanto ninguém entrou
+            - get_object usa filter().first(), não get(): o PIN só é único entre
+              partidas ABERTAS, então get() estouraria MultipleObjectsReturned
+              para um host com duas encerradas de mesmo PIN
+            - Card do dashboard: "Jogar" virou a ação principal e "Editar" saiu
+              (segue acessível pelo "Dados do quiz" na tela de perguntas)
+            - Botão "Encerrar partida", com modal de confirmação. Uma sala em
+              waiting não consome processamento (é só uma linha na tabela), mas
+              ocupa um PIN, deixa jogadores entrarem numa sala sem dono e sujaria
+              o histórico do Passo 12
+            - GameSession.encerrar_abandonadas(): ao abrir uma partida nova,
+              fecha as salas do mesmo host que passaram de 12h sem começar. Cobre
+              o caso que a regra de "não duplicar" não pega — abrir a sala do
+              quiz A, desistir, e ir abrir a do quiz B. Roda junto com uma ação
+              do usuário, então não precisa de agendador; a limitação é que um
+              host que nunca mais volta deixa a linha lá (resolver de vez pede
+              tarefa agendada, fica pro deploy)
+            - Verificado: 49 checks, incluindo GET recusado com 405, quiz vazio
+              barrado, não duplicar sala aberta, isolamento entre hosts, PIN
+              voltando a circular após encerrar, e a varredura não tocando em
+              sala recente nem em partida que já começou
+      - [ ] 10b — Tela do jogador: entrar com PIN + apelido  ← próximo
+      - [ ] 10c — GameConsumer: lista de jogadores ao vivo, sem recarregar
+
       Primeira parte do jogo ao vivo:
       - Host cria partida → GameSession gravada → PIN exibido na tela
       - Tela do jogador: campo PIN + apelido → entra na sala

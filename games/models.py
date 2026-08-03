@@ -1,7 +1,9 @@
 import secrets
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 def montar_snapshot(quiz):
@@ -107,9 +109,40 @@ class GameSession(models.Model):
             quiz_snapshot=montar_snapshot(quiz),
         )
 
+    def encerrar(self):
+        """Fecha a partida e devolve o PIN para circulacao."""
+        self.status = self.Status.FINISHED
+        self.finished_at = timezone.now()
+        self.save(update_fields=['status', 'finished_at'])
+
+    @classmethod
+    def encerrar_abandonadas(cls, host, horas=12):
+        """Fecha salas que o host abriu e nunca comecou.
+
+        Uma sala em waiting nao consome processamento — e so uma linha na tabela.
+        Mas ela ocupa um PIN, deixa jogadores entrarem numa sala sem dono e suja
+        o historico. Como a limpeza roda quando o host abre a proxima partida,
+        ela e barata e nao precisa de agendador.
+
+        Limitacao consciente: um host que abandona e nunca mais volta deixa a
+        linha la. Resolver isso de vez pede tarefa agendada, que fica pro deploy.
+        """
+        limite = timezone.now() - timedelta(hours=horas)
+        return cls.objects.filter(
+            host=host,
+            status=cls.Status.WAITING,
+            started_at__isnull=True,
+            created_at__lt=limite,
+        ).update(status=cls.Status.FINISHED, finished_at=timezone.now())
+
     @property
     def perguntas(self):
         return self.quiz_snapshot.get('questions', [])
+
+    @property
+    def chegou_a_comecar(self):
+        """Partida que nunca comecou nao e historico, e lixo de tentativa."""
+        return self.started_at is not None
 
 
 class Participant(models.Model):
