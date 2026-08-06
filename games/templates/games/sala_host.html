@@ -31,6 +31,13 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
       <img id="p-imagem" alt="" class="hidden max-h-64 mx-auto rounded-lg object-contain">
 
       <ul id="p-alternativas" class="grid gap-3 sm:grid-cols-2"></ul>
+
+      {% comment %}
+      Quantos já responderam — não O QUE responderam. Esta tela costuma estar
+      projetada para a sala inteira, então mostrar as escolhas entregaria a
+      resposta a quem ainda está pensando.
+      {% endcomment %}
+      <p id="p-respostas" class="text-center text-sm text-neutral/60"></p>
     </div>
   </div>
 </div>
@@ -152,6 +159,7 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
     const pTexto = document.getElementById('p-texto');
     const pImagem = document.getElementById('p-imagem');
     const pAlternativas = document.getElementById('p-alternativas');
+    const pRespostas = document.getElementById('p-respostas');
 
     const CORES = ['bg-primary', 'bg-secondary', 'bg-accent', 'bg-neutral',
                    'bg-primary', 'bg-secondary'];
@@ -251,6 +259,10 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
         const dados = JSON.parse(evento.data);
         if (dados.tipo === 'lobby') pintar(dados.jogadores);
         else if (dados.tipo === 'pergunta') mostrarPergunta(dados);
+        else if (dados.tipo === 'respostas') {
+          pRespostas.textContent =
+            dados.respondidas + ' de ' + dados.total + ' responderam';
+        }
       };
 
       // Reconecta com espera crescente. Sem isso, uma queda de rede deixaria a

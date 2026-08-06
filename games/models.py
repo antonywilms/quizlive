@@ -3,7 +3,7 @@ from datetime import timedelta
 from math import ceil
 
 from django.conf import settings
-from django.db import models
+from django.db import IntegrityError, models
 from django.utils import timezone
 
 
@@ -177,6 +177,61 @@ class GameSession(models.Model):
             'restante': self.segundos_restantes,
             'alternativas': [opcao['text'] for opcao in pergunta['options']],
         }
+
+    def registrar_resposta(self, participante, indice_alternativa):
+        """Grava a resposta de um jogador na pergunta atual.
+
+        Devolve (resposta, motivo_da_recusa). Toda validacao mora aqui, no
+        servidor: o navegador pode desabilitar botao, mas o socket esta aberto e
+        aceita qualquer coisa que o jogador mande pelo console.
+
+        A contagem de pontos NAO acontece aqui — e o 11c. Por ora grava 0.
+        """
+        pergunta = self.pergunta_atual
+
+        if self.status != self.Status.ACTIVE or pergunta is None:
+            return None, 'partida_parada'
+        if participante.session_id != self.pk:
+            # Jogador de outra partida tentando responder nesta.
+            return None, 'outro_jogo'
+        if self.segundos_restantes <= 0:
+            return None, 'tempo_esgotado'
+        if not isinstance(indice_alternativa, int) or isinstance(indice_alternativa, bool):
+            return None, 'alternativa_invalida'
+        if not 0 <= indice_alternativa < len(pergunta['options']):
+            return None, 'alternativa_invalida'
+
+        decorrido_ms = int(
+            (timezone.now() - self.question_started_at).total_seconds() * 1000
+        )
+
+        try:
+            resposta = Response.objects.create(
+                participant=participante,
+                question_index=self.current_question_index,
+                selected_index=indice_alternativa,
+                # Quem sabe qual e a certa e o servidor, olhando o snapshot.
+                is_correct=pergunta['options'][indice_alternativa]['is_correct'],
+                response_time_ms=decorrido_ms,
+                points=0,  # 11c
+            )
+        except IntegrityError:
+            # A constraint (participant, question_index) e a defesa real contra
+            # responder duas vezes: ela vale mesmo com dois envios simultaneos,
+            # que uma checagem em Python deixaria passar.
+            return None, 'ja_respondeu'
+
+        return resposta, None
+
+    def contagem_respostas(self):
+        """Quantos ja responderam a pergunta atual, de quantos estao na sala."""
+        if self.current_question_index is None:
+            return 0, 0
+        respondidas = Response.objects.filter(
+            participant__session=self,
+            question_index=self.current_question_index,
+        ).count()
+        return respondidas, self.participants.count()
 
     def encerrar(self):
         """Fecha a partida e devolve o PIN para circulacao."""

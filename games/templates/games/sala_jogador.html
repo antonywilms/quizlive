@@ -21,6 +21,8 @@ de tela sem reabrir o WebSocket.
       <img id="p-imagem" alt="" class="hidden max-h-40 mx-auto rounded-lg object-contain">
 
       <div id="p-alternativas" class="grid gap-2"></div>
+
+      <p id="p-aviso" class="hidden text-center text-sm text-neutral/60"></p>
     </div>
   </div>
 </div>
@@ -88,9 +90,41 @@ de tela sem reabrir o WebSocket.
     const pImagem = document.getElementById('p-imagem');
     const pAlternativas = document.getElementById('p-alternativas');
 
+    const pAviso = document.getElementById('p-aviso');
+
     const CORES = ['bg-primary', 'bg-secondary', 'bg-accent', 'bg-neutral',
                    'bg-primary', 'bg-secondary'];
     let cronometro = null;
+    let respondeu = false;
+
+    function travar(escolhida, mensagem) {
+      respondeu = true;
+      Array.from(pAlternativas.children).forEach(function (b, i) {
+        b.disabled = true;
+        // A escolhida fica cheia; as outras desbotam. Nenhuma cor diz se
+        // acertou — isso só sai no resultado da rodada, para todos juntos.
+        if (escolhida !== null && i !== escolhida) b.classList.add('opacity-40');
+      });
+      pAviso.textContent = mensagem;
+      pAviso.classList.remove('hidden');
+    }
+
+    function responder(indice) {
+      if (respondeu) return;
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      // Trava na hora, mas o que vale é a confirmação do servidor: ele pode
+      // recusar por tempo esgotado, e aí a mensagem é corrigida.
+      travar(indice, 'Enviando...');
+      socket.send(JSON.stringify({ acao: 'responder', indice: indice }));
+    }
+
+    const MOTIVOS = {
+      ja_respondeu: 'Você já respondeu esta pergunta.',
+      tempo_esgotado: 'O tempo desta pergunta acabou.',
+      partida_parada: 'A partida não está em andamento.',
+      alternativa_invalida: 'Alternativa inválida.',
+      outro_jogo: 'Você não está nesta partida.',
+    };
 
     function mostrarPergunta(d) {
       telaEspera.classList.add('hidden');
@@ -106,17 +140,23 @@ de tela sem reabrir o WebSocket.
         pImagem.classList.add('hidden');
       }
 
+      respondeu = false;
+      pAviso.classList.add('hidden');
+
       pAlternativas.replaceChildren();
       d.alternativas.forEach(function (texto, i) {
-        // No 11a as alternativas ainda não são clicáveis: responder é o 11b.
         const b = document.createElement('button');
         b.type = 'button';
-        b.disabled = true;
-        b.className = 'rounded-lg p-4 text-white font-medium text-left ' +
+        b.className = 'rounded-lg p-4 text-white font-medium text-left transition ' +
                       CORES[i % CORES.length];
         b.textContent = texto;
+        b.addEventListener('click', function () { responder(i); });
         pAlternativas.appendChild(b);
       });
+
+      // Recarregou depois de ter respondido: a tela precisa voltar travada,
+      // senão ela mentiria oferecendo uma segunda chance que o servidor recusa.
+      if (d.ja_respondeu) travar(null, 'Resposta registrada. Aguardando os outros.');
 
       // Parte do RESTANTE calculado pelo servidor, não do total da pergunta:
       // senão recarregar no meio reiniciaria o cronômetro desta tela.
@@ -135,9 +175,11 @@ de tela sem reabrir o WebSocket.
 
     let tentativas = 0;
     let acabou = false;
+    let socket = null;
 
     function conectar() {
       const ws = new WebSocket(url);
+      socket = ws;
 
       ws.onopen = function () { tentativas = 0; };
 
@@ -155,6 +197,36 @@ de tela sem reabrir o WebSocket.
 
         if (dados.tipo === 'pergunta') {
           mostrarPergunta(dados);
+          return;
+        }
+
+        if (dados.tipo === 'resposta_registrada') {
+          if (dados.aceita) {
+            travar(dados.indice, 'Resposta registrada. Aguardando os outros.');
+          } else {
+            // O servidor recusou. Destrava, a não ser que o motivo seja
+            // definitivo — insistir num tempo esgotado só frustraria.
+            const definitivo = dados.motivo === 'ja_respondeu' ||
+                               dados.motivo === 'tempo_esgotado';
+            respondeu = definitivo;
+            if (!definitivo) {
+              Array.from(pAlternativas.children).forEach(function (b) {
+                b.disabled = false;
+                b.classList.remove('opacity-40');
+              });
+            }
+            pAviso.textContent = MOTIVOS[dados.motivo] || 'Não foi possível registrar.';
+            pAviso.classList.remove('hidden');
+          }
+          return;
+        }
+
+        if (dados.tipo === 'respostas') {
+          if (respondeu) {
+            pAviso.textContent = 'Resposta registrada. ' +
+              dados.respondidas + ' de ' + dados.total + ' já responderam.';
+            pAviso.classList.remove('hidden');
+          }
           return;
         }
 

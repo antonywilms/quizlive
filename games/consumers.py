@@ -5,7 +5,7 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from channels.layers import get_channel_layer
 
-from .models import GameSession, Participant
+from .models import GameSession, Participant, Response
 
 
 def avisar_partida_encerrada(pin):
@@ -67,6 +67,12 @@ class GameConsumer(AsyncWebsocketConsumer):
             usuario and usuario.is_authenticated and usuario.pk == partida.host_id
         )
 
+        # E o jogador? Ele nao tem conta: a identidade dele esta na sessao do
+        # navegador, gravada quando entrou com PIN e apelido. Isso e resolvido
+        # UMA vez, aqui, e nao a cada mensagem — nao da para o jogador se
+        # declarar outro mandando um id pelo socket.
+        self.participante_pk = await self._identificar_jogador()
+
         # channel_name e o endereco unico desta conexao, gerado pelo Channels.
         await self.channel_layer.group_add(self.grupo, self.channel_name)
         await self.accept()
@@ -76,7 +82,15 @@ class GameConsumer(AsyncWebsocketConsumer):
             # pergunta atual so para si, sem incomodar os outros.
             payload = await self._payload_pergunta()
             if payload:
+                # Quem ja respondeu precisa reencontrar a tela travada, senao
+                # recarregar a pagina viraria uma segunda chance de responder na
+                # interface (o servidor recusaria, mas a tela mentiria).
+                payload['ja_respondeu'] = await self._ja_respondeu()
                 await self.send(text_data=json.dumps(payload))
+                # So para quem chegou, nao para o grupo: conectar nao muda a
+                # contagem, so responder muda. Transmitir aqui seria ruido que
+                # ainda desalinharia quem esta ouvindo.
+                await self.send(text_data=json.dumps(await self._payload_contagem()))
             return
 
         # Transmite para o GRUPO, nao so para quem acabou de chegar: e assim que
@@ -109,8 +123,29 @@ class GameConsumer(AsyncWebsocketConsumer):
                 await self.channel_layer.group_send(
                     self.grupo, {'type': 'pergunta.nova', 'payload': payload}
                 )
+                await self._transmitir_contagem()
+
+        elif acao == 'responder':
+            if self.participante_pk is None:
+                # Host ou visitante sem apelido: nao joga.
+                return
+            resposta, motivo = await self._registrar_resposta(mensagem.get('indice'))
+            await self.send(text_data=json.dumps({
+                'tipo': 'resposta_registrada',
+                'aceita': resposta is not None,
+                'motivo': motivo,
+                # O acerto NAO volta aqui: revelar na hora entregaria a resposta
+                # certa para quem ainda esta pensando, bastando um jogador
+                # responder e contar. O resultado sai para todos juntos no 11c.
+                'indice': mensagem.get('indice'),
+            }))
+            if resposta is not None:
+                await self._transmitir_contagem()
 
     async def pergunta_nova(self, event):
+        await self.send(text_data=json.dumps(event['payload']))
+
+    async def respostas_contagem(self, event):
         await self.send(text_data=json.dumps(event['payload']))
 
     async def lobby_update(self, event):
@@ -150,6 +185,57 @@ class GameConsumer(AsyncWebsocketConsumer):
             .order_by('-created_at')
             .first()
         )
+
+    async def _payload_contagem(self):
+        respondidas, total = await self._contagem()
+        return {'tipo': 'respostas', 'respondidas': respondidas, 'total': total}
+
+    async def _transmitir_contagem(self):
+        await self.channel_layer.group_send(
+            self.grupo,
+            {'type': 'respostas.contagem', 'payload': await self._payload_contagem()},
+        )
+
+    @database_sync_to_async
+    def _identificar_jogador(self):
+        """Le o id do participante na sessao do navegador.
+
+        O scope['session'] e preguicoso: a leitura toca o banco, por isso isto
+        precisa rodar aqui e nao direto no connect.
+        """
+        sessao = self.scope.get('session')
+        if sessao is None:
+            return None
+        pk = sessao.get('participant_id')
+        if not pk:
+            return None
+        # Confere que o participante e DESTA partida: um cookie de outra sala
+        # nao pode virar identidade aqui.
+        existe = Participant.objects.filter(pk=pk, session_id=self.partida_pk).exists()
+        return pk if existe else None
+
+    @database_sync_to_async
+    def _ja_respondeu(self):
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        if partida is None or self.participante_pk is None:
+            return False
+        return Response.objects.filter(
+            participant_id=self.participante_pk,
+            question_index=partida.current_question_index,
+        ).exists()
+
+    @database_sync_to_async
+    def _registrar_resposta(self, indice):
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        participante = Participant.objects.filter(pk=self.participante_pk).first()
+        if partida is None or participante is None:
+            return None, 'partida_parada'
+        return partida.registrar_resposta(participante, indice)
+
+    @database_sync_to_async
+    def _contagem(self):
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        return partida.contagem_respostas() if partida else (0, 0)
 
     @database_sync_to_async
     def _iniciar_partida(self):

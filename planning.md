@@ -318,7 +318,32 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
               por que o relógio pertence ao servidor
             - Verificado: 30 checks, incluindo jogador tentando iniciar sendo
               ignorado e a resposta certa não vazando no payload
-      - [ ] 11b — Jogador responde e o servidor valida
+      - [x] 11b — Jogador responde e o servidor valida
+            - Identidade do jogador no socket vem de scope['session'], que o
+              SessionMiddleware do Channels preenche a partir do cookie. É
+              resolvida UMA vez, no connect: assim não dá para se declarar outro
+              mandando um id pela mensagem. O host é identificado por
+              scope['user']; jogador e host são coisas distintas aqui
+            - GameSession.registrar_resposta() concentra a validação no servidor:
+              partida ativa, jogador desta partida, dentro do tempo, alternativa
+              existente. O navegador desabilita botão, mas o socket aceita
+              qualquer coisa vinda do console
+            - Responder duas vezes é barrado pela constraint
+              (participant, question_index), não por checagem em Python — ela
+              vale mesmo com dois envios simultâneos
+            - A confirmação NÃO diz se acertou. Revelar na hora entregaria a
+              resposta certa para quem ainda está pensando: bastaria um jogador
+              responder e contar. O resultado sai para todos juntos no 11c
+            - O host vê quantos responderam, nunca O QUE responderam — a tela
+              dele costuma estar projetada para a sala
+            - Quem recarrega depois de responder volta com a tela travada
+              (ja_respondeu no payload), senão a interface ofereceria uma segunda
+              chance que o servidor recusaria
+            - A contagem é enviada só a quem conecta, e transmitida ao grupo
+              apenas quando alguém responde: conectar não muda a contagem
+            - Pontos ficam zerados; a pontuação é o 11c
+            - Verificado: 33 checks, incluindo tempo esgotado, alternativa fora
+              da faixa, host tentando responder e visitante sem apelido
       - [ ] 11c — Pontuação por acerto e velocidade, resultado da rodada
       - [ ] 11d — Avançar entre perguntas até o fim
 
