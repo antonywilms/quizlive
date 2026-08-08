@@ -344,7 +344,29 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
             - Pontos ficam zerados; a pontuação é o 11c
             - Verificado: 33 checks, incluindo tempo esgotado, alternativa fora
               da faixa, host tentando responder e visitante sem apelido
-      - [ ] 11c — Pontuação por acerto e velocidade, resultado da rodada
+      - [x] 11c — Pontuação por acerto e velocidade, resultado da rodada
+            - calcular_pontos(): acerto vale de 1000 até a metade disso conforme
+              a demora; erro vale 0 por mais rápido que seja, senão chutar rápido
+              seria estratégia. Calculado ao responder, com F() somando o score
+              no banco — duas respostas simultâneas não se sobrescrevem
+            - GameSession.revealed_question_index (migração 0003) marca o fim da
+              rodada. Depois de revelado, quem não respondeu perde a vez: senão
+              veria a resposta certa na tela e responderia em seguida
+            - Revela sozinho quando todos responderam; botão no host cobre o caso
+              de alguém não responder. Revelação por tempo esgotado precisa de
+              temporizador no servidor e fica para o 11d
+            - O payload do grupo carrega só o que é igual para todos (qual era a
+              certa, quantos escolheram cada uma, ranking). A parte pessoal é
+              acrescentada por cada consumer na entrega, já sabendo de quem é a
+              conexão — mandar o resultado de todos para todos vazaria dado
+              alheio à toa
+            - A distribuição por alternativa só aparece agora: durante a pergunta
+              entregaria a tendência da sala
+            - Quem conecta com a rodada já revelada recebe o resultado, não uma
+              pergunta que parece aberta
+            - Verificado: 40 checks, incluindo a curva da fórmula, a revelação
+              não acontecendo com gente faltando, jogador tentando revelar sendo
+              ignorado, e resposta após a revelação sendo recusada
       - [ ] 11d — Avançar entre perguntas até o fim
 
       O coração do tempo real:

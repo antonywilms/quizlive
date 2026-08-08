@@ -35,6 +35,25 @@ def montar_snapshot(quiz):
     }
 
 
+#: Pontos de um acerto instantaneo. Quem responde no ultimo instante leva
+#: metade — a formula premia velocidade sem tornar o acerto tardio inutil.
+PONTOS_BASE = 1000
+
+
+def calcular_pontos(acertou, tempo_ms, limite_segundos):
+    """Acerto vale de PONTOS_BASE ate a metade dele, conforme a demora.
+
+    Errar vale zero: velocidade so conta para quem acertou, senao chutar rapido
+    seria uma estrategia.
+    """
+    if not acertou:
+        return 0
+    if not limite_segundos:
+        return PONTOS_BASE
+    fracao = min(1.0, max(0.0, tempo_ms / (limite_segundos * 1000)))
+    return round(PONTOS_BASE * (1 - fracao / 2))
+
+
 class GameSession(models.Model):
     """Uma partida. Nasce quando o host abre a sala e morre quando ele encerra."""
 
@@ -78,6 +97,10 @@ class GameSession(models.Model):
     # Marco zero do cronometro. E a partir daqui que a velocidade da resposta e
     # medida, no servidor — o relogio do celular do jogador nao e confiavel.
     question_started_at = models.DateTimeField(null=True, blank=True)
+    # Indice da pergunta cujo resultado JA foi mostrado. Marca o fim da rodada:
+    # depois de revelado, quem ainda nao respondeu perde a vez — senao veria a
+    # resposta certa na tela e responderia em seguida.
+    revealed_question_index = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         ordering = ['-created_at']
@@ -194,6 +217,9 @@ class GameSession(models.Model):
         if participante.session_id != self.pk:
             # Jogador de outra partida tentando responder nesta.
             return None, 'outro_jogo'
+        if self.revealed_question_index == self.current_question_index:
+            # Resultado ja na tela: responder agora seria copiar a resposta.
+            return None, 'rodada_encerrada'
         if self.segundos_restantes <= 0:
             return None, 'tempo_esgotado'
         if not isinstance(indice_alternativa, int) or isinstance(indice_alternativa, bool):
@@ -205,15 +231,18 @@ class GameSession(models.Model):
             (timezone.now() - self.question_started_at).total_seconds() * 1000
         )
 
+        # Quem sabe qual e a certa e o servidor, olhando o snapshot.
+        acertou = pergunta['options'][indice_alternativa]['is_correct']
+        pontos = calcular_pontos(acertou, decorrido_ms, pergunta['time_limit'])
+
         try:
             resposta = Response.objects.create(
                 participant=participante,
                 question_index=self.current_question_index,
                 selected_index=indice_alternativa,
-                # Quem sabe qual e a certa e o servidor, olhando o snapshot.
-                is_correct=pergunta['options'][indice_alternativa]['is_correct'],
+                is_correct=acertou,
                 response_time_ms=decorrido_ms,
-                points=0,  # 11c
+                points=pontos,
             )
         except IntegrityError:
             # A constraint (participant, question_index) e a defesa real contra
@@ -221,7 +250,79 @@ class GameSession(models.Model):
             # que uma checagem em Python deixaria passar.
             return None, 'ja_respondeu'
 
+        if pontos:
+            # F() em vez de ler-somar-gravar: a soma acontece no banco, entao
+            # duas respostas simultaneas nao se sobrescrevem.
+            Participant.objects.filter(pk=participante.pk).update(
+                score=models.F('score') + pontos
+            )
+
         return resposta, None
+
+    def todos_responderam(self):
+        respondidas, total = self.contagem_respostas()
+        return total > 0 and respondidas >= total
+
+    def revelar_resultado(self):
+        """Fecha a rodada e monta o que e comum a todas as telas.
+
+        A parte pessoal (quanto VOCE fez) nao entra aqui: ela e diferente para
+        cada jogador, e o consumer acrescenta antes de enviar.
+        """
+        pergunta = self.pergunta_atual
+        if pergunta is None:
+            return None
+
+        indice = self.current_question_index
+        if self.revealed_question_index != indice:
+            self.revealed_question_index = indice
+            self.save(update_fields=['revealed_question_index'])
+
+        respostas = list(
+            Response.objects.filter(
+                participant__session=self, question_index=indice
+            ).values_list('selected_index', flat=True)
+        )
+        # Quantos escolheram cada alternativa. So agora isso pode ser mostrado:
+        # durante a pergunta, entregaria a tendencia da sala.
+        contagem = [respostas.count(i) for i in range(len(pergunta['options']))]
+
+        correta = next(
+            (i for i, o in enumerate(pergunta['options']) if o['is_correct']), None
+        )
+
+        ranking = list(
+            self.participants.order_by('-score', 'joined_at')
+            .values_list('nickname', 'score')[:5]
+        )
+
+        return {
+            'tipo': 'resultado',
+            'indice': indice,
+            'total': len(self.perguntas),
+            'correta': correta,
+            'contagem': contagem,
+            'respondidas': len(respostas),
+            'jogadores': self.participants.count(),
+            'ranking': [{'apelido': n, 'pontos': p} for n, p in ranking],
+            'ultima': indice >= len(self.perguntas) - 1,
+        }
+
+    def resultado_pessoal(self, participante):
+        """O pedaco do resultado que so interessa a um jogador."""
+        resposta = Response.objects.filter(
+            participant=participante, question_index=self.current_question_index
+        ).first()
+        posicao = (
+            self.participants.filter(score__gt=participante.score).count() + 1
+        )
+        return {
+            'respondeu': resposta is not None,
+            'acertou': bool(resposta and resposta.is_correct),
+            'pontos': resposta.points if resposta else 0,
+            'total': participante.score,
+            'posicao': posicao,
+        }
 
     def contagem_respostas(self):
         """Quantos ja responderam a pergunta atual, de quantos estao na sala."""

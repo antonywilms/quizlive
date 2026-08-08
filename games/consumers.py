@@ -91,6 +91,14 @@ class GameConsumer(AsyncWebsocketConsumer):
                 # contagem, so responder muda. Transmitir aqui seria ruido que
                 # ainda desalinharia quem esta ouvindo.
                 await self.send(text_data=json.dumps(await self._payload_contagem()))
+
+                # A rodada ja foi revelada: quem chega tem que ver o resultado,
+                # e nao uma pergunta que parece aberta.
+                resultado = await self._resultado_ja_revelado()
+                if resultado is not None:
+                    if self.participante_pk is not None:
+                        resultado['seu'] = await self._resultado_pessoal()
+                    await self.send(text_data=json.dumps(resultado))
             return
 
         # Transmite para o GRUPO, nao so para quem acabou de chegar: e assim que
@@ -141,12 +149,42 @@ class GameConsumer(AsyncWebsocketConsumer):
             }))
             if resposta is not None:
                 await self._transmitir_contagem()
+                # Todo mundo respondeu: nao ha o que esperar, revela sozinho.
+                if await self._todos_responderam():
+                    await self._revelar()
+
+        elif acao == 'revelar':
+            # Escape para quando alguem nao responde e a sala fica travada.
+            if not self.eh_host:
+                return
+            await self._revelar()
 
     async def pergunta_nova(self, event):
         await self.send(text_data=json.dumps(event['payload']))
 
     async def respostas_contagem(self, event):
         await self.send(text_data=json.dumps(event['payload']))
+
+    async def resultado_rodada(self, event):
+        """Entrega o resultado, acrescentando a parte pessoal de cada conexao.
+
+        O grupo carrega so o que e igual para todos (qual era a certa, quantos
+        escolheram cada uma, ranking). Quanto VOCE fez e diferente em cada tela,
+        entao e calculado aqui, ja sabendo de quem e esta conexao. Mandar o
+        resultado de todos para todos seria vazar dado alheio a toa.
+        """
+        payload = dict(event['payload'])
+        if self.participante_pk is not None:
+            payload['seu'] = await self._resultado_pessoal()
+        await self.send(text_data=json.dumps(payload))
+
+    async def _revelar(self):
+        payload = await self._revelar_resultado()
+        if payload is None:
+            return
+        await self.channel_layer.group_send(
+            self.grupo, {'type': 'resultado.rodada', 'payload': payload}
+        )
 
     async def lobby_update(self, event):
         """Entrega a mensagem do grupo para o navegador.
@@ -231,6 +269,41 @@ class GameConsumer(AsyncWebsocketConsumer):
         if partida is None or participante is None:
             return None, 'partida_parada'
         return partida.registrar_resposta(participante, indice)
+
+    @database_sync_to_async
+    def _resultado_ja_revelado(self):
+        """Monta o resultado so se ele JA tinha sido revelado.
+
+        Diferente de _revelar_resultado, que fecha a rodada: aqui e so leitura,
+        para quem chegou depois. Reaproveita revelar_resultado() porque ele e
+        idempotente quando o indice ja esta marcado.
+        """
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        if partida is None:
+            return None
+        if partida.revealed_question_index != partida.current_question_index:
+            return None
+        return partida.revelar_resultado()
+
+    @database_sync_to_async
+    def _todos_responderam(self):
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        return bool(partida and partida.todos_responderam())
+
+    @database_sync_to_async
+    def _revelar_resultado(self):
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        if partida is None or partida.status != GameSession.Status.ACTIVE:
+            return None
+        return partida.revelar_resultado()
+
+    @database_sync_to_async
+    def _resultado_pessoal(self):
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        participante = Participant.objects.filter(pk=self.participante_pk).first()
+        if partida is None or participante is None:
+            return None
+        return partida.resultado_pessoal(participante)
 
     @database_sync_to_async
     def _contagem(self):

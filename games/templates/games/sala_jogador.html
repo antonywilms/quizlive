@@ -23,6 +23,12 @@ de tela sem reabrir o WebSocket.
       <div id="p-alternativas" class="grid gap-2"></div>
 
       <p id="p-aviso" class="hidden text-center text-sm text-neutral/60"></p>
+
+      <div id="p-resultado" class="hidden border-t border-base-300 pt-4 text-center">
+        <p id="r-veredito" class="text-lg font-bold"></p>
+        <p id="r-pontos" class="text-sm text-neutral/70 mt-1"></p>
+        <p id="r-posicao" class="text-xs text-neutral/50 mt-2"></p>
+      </div>
     </div>
   </div>
 </div>
@@ -91,6 +97,10 @@ de tela sem reabrir o WebSocket.
     const pAlternativas = document.getElementById('p-alternativas');
 
     const pAviso = document.getElementById('p-aviso');
+    const pResultado = document.getElementById('p-resultado');
+    const rVeredito = document.getElementById('r-veredito');
+    const rPontos = document.getElementById('r-pontos');
+    const rPosicao = document.getElementById('r-posicao');
 
     const CORES = ['bg-primary', 'bg-secondary', 'bg-accent', 'bg-neutral',
                    'bg-primary', 'bg-secondary'];
@@ -118,7 +128,42 @@ de tela sem reabrir o WebSocket.
       socket.send(JSON.stringify({ acao: 'responder', indice: indice }));
     }
 
+    function mostrarResultado(d) {
+      clearInterval(cronometro);
+      pTempo.textContent = '';
+      respondeu = true;
+      pAviso.classList.add('hidden');
+
+      Array.from(pAlternativas.children).forEach(function (b, i) {
+        b.disabled = true;
+        if (i === d.correta) {
+          b.classList.remove('opacity-40');
+          b.classList.add('ring-4', 'ring-offset-2', 'ring-secondary');
+        } else {
+          b.classList.add('opacity-40');
+        }
+      });
+
+      const seu = d.seu || {};
+      if (!seu.respondeu) {
+        rVeredito.textContent = 'Sem resposta';
+        rVeredito.className = 'text-lg font-bold text-neutral/50';
+      } else if (seu.acertou) {
+        rVeredito.textContent = 'Acertou!';
+        rVeredito.className = 'text-lg font-bold text-secondary';
+      } else {
+        rVeredito.textContent = 'Errou';
+        rVeredito.className = 'text-lg font-bold text-error';
+      }
+
+      rPontos.textContent = '+' + (seu.pontos || 0) + ' pontos · ' +
+                            (seu.total || 0) + ' no total';
+      rPosicao.textContent = seu.posicao ? (seu.posicao + 'º lugar') : '';
+      pResultado.classList.remove('hidden');
+    }
+
     const MOTIVOS = {
+      rodada_encerrada: 'O tempo desta pergunta acabou.',
       ja_respondeu: 'Você já respondeu esta pergunta.',
       tempo_esgotado: 'O tempo desta pergunta acabou.',
       partida_parada: 'A partida não está em andamento.',
@@ -142,6 +187,7 @@ de tela sem reabrir o WebSocket.
 
       respondeu = false;
       pAviso.classList.add('hidden');
+      pResultado.classList.add('hidden');
 
       pAlternativas.replaceChildren();
       d.alternativas.forEach(function (texto, i) {
@@ -197,6 +243,11 @@ de tela sem reabrir o WebSocket.
 
         if (dados.tipo === 'pergunta') {
           mostrarPergunta(dados);
+          return;
+        }
+
+        if (dados.tipo === 'resultado') {
+          mostrarResultado(dados);
           return;
         }
 

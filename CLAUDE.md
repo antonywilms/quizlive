@@ -165,7 +165,11 @@ MinTTY; prefixar com `winpty`.
   Parar: `/c/pgsql/bin/pg_ctl -D /c/pgdata stop`
   NAO é serviço do Windows — não sobe sozinho no boot, precisa desse comando a
   cada sessão. Foi instalado pelos binários .zip do EDB sem o instalador (que registraria um serviço do Windows). Binários em C:\pgsql, dados em C:\pgdata.
-- Rodar: `python manage.py runserver`
+- Atalho para tudo: `bash dev.sh` — sobe o Postgres se preciso, ativa o venv,
+  confere o channel layer e roda o servidor. Criado porque esquecer de subir o
+  Postgres dá um `connection timeout expired` no runserver que parece erro de
+  código e não é.
+- Rodar (manualmente): `python manage.py runserver`
 - Migrar: `python manage.py makemigrations` e `python manage.py migrate`
 
 ## Restrições desta máquina
