@@ -13,8 +13,21 @@
   Voltar para Meus Quizzes
 </a>
 
+<div id="tela-fim" class="hidden">
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body items-center gap-4 py-10">
+      <h2 class="text-3xl font-bold text-primary">Fim de jogo</h2>
+      <p id="f-subtitulo" class="text-sm text-neutral/60"></p>
+      <ol id="f-ranking" class="flex flex-col gap-2 w-full max-w-md mt-4"></ol>
+      <a href="{% url 'quizzes:list' %}" class="btn btn-outline mt-4">
+        Voltar para Meus Quizzes
+      </a>
+    </div>
+  </div>
+</div>
+
 {% comment %}
-Duas telas no mesmo documento: o lobby e a pergunta. Trocar de tela é só
+Três telas no mesmo documento: o lobby, a pergunta e o fim. Trocar de tela é só
 alternar qual das duas está escondida — assim o WebSocket não precisa ser
 reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
 {% endcomment %}
@@ -39,9 +52,12 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
       {% endcomment %}
       <p id="p-respostas" class="text-center text-sm text-neutral/60"></p>
 
-      <div class="flex justify-center">
+      <div class="flex justify-center gap-3">
         <button id="btn-revelar" class="btn btn-outline btn-sm hidden">
           Mostrar resposta
+        </button>
+        <button id="btn-proxima" class="btn btn-primary hidden">
+          Próxima pergunta
         </button>
       </div>
 
@@ -118,13 +134,22 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
           Liberado quando houver pelo menos um jogador.
         </p>
 
-        <button type="button" class="btn btn-outline btn-error btn-sm w-full"
-                onclick="document.getElementById('modal-encerrar').showModal()">
-          Encerrar partida
-        </button>
       </div>
     </div>
   </div>
+</div>
+
+{% comment %}
+"Encerrar partida" fica FORA das duas telas de propósito. Ele nasceu dentro da
+tela-lobby, e como o JavaScript esconde o lobby inteiro ao iniciar o jogo, o
+botão sumia exatamente quando passava a ser necessário: não havia como abandonar
+uma partida em andamento.
+{% endcomment %}
+<div class="flex justify-end mt-6">
+  <button type="button" class="btn btn-outline btn-error btn-sm"
+          onclick="document.getElementById('modal-encerrar').showModal()">
+    Encerrar partida
+  </button>
 </div>
 
 <dialog id="modal-encerrar" class="modal">
@@ -172,6 +197,37 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
     const pAlternativas = document.getElementById('p-alternativas');
     const pRespostas = document.getElementById('p-respostas');
     const btnRevelar = document.getElementById('btn-revelar');
+    const btnProxima = document.getElementById('btn-proxima');
+    const telaFim = document.getElementById('tela-fim');
+    const fSubtitulo = document.getElementById('f-subtitulo');
+    const fRanking = document.getElementById('f-ranking');
+    let ehUltima = false;
+
+    // Pódio. O primeiro lugar cresce de verdade — troféu maior, caixa dourada e
+    // texto grande; segundo e terceiro ficam entre ele e o resto da lista.
+    const PODIO = {
+      1: {
+        emoji: '🏆',
+        caixa: 'bg-warning/15 border-warning/50 p-4 shadow-sm',
+        medalha: 'text-3xl shrink-0',
+        nome: 'text-lg font-bold text-neutral',
+        pontos: 'text-lg font-bold text-neutral',
+      },
+      2: {
+        emoji: '🥈',
+        caixa: 'bg-base-200 border-base-300 p-3',
+        medalha: 'text-2xl shrink-0',
+        nome: 'font-semibold text-neutral',
+        pontos: 'font-semibold text-neutral',
+      },
+      3: {
+        emoji: '🥉',
+        caixa: 'bg-base-200 border-base-300 p-3',
+        medalha: 'text-2xl shrink-0',
+        nome: 'font-semibold text-neutral',
+        pontos: 'font-semibold text-neutral',
+      },
+    };
     const pRanking = document.getElementById('p-ranking');
     const pRankingLista = document.getElementById('p-ranking-lista');
 
@@ -195,6 +251,7 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
 
       pRanking.classList.add('hidden');
       btnRevelar.classList.remove('hidden');
+      btnProxima.classList.add('hidden');
       pRespostas.textContent = '';
 
       pAlternativas.replaceChildren();
@@ -297,6 +354,55 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
         pRankingLista.appendChild(li);
       });
       pRanking.classList.remove('hidden');
+
+      // O mesmo botão faz as duas coisas: avançar ou fechar a partida. Ter dois
+      // botões parecidos lado a lado só criaria chance de clicar no errado.
+      ehUltima = d.ultima;
+      btnProxima.textContent = d.ultima ? 'Ver resultado final' : 'Próxima pergunta';
+      btnProxima.classList.remove('hidden');
+    }
+
+    function mostrarFim(d) {
+      clearInterval(cronometro);
+      telaLobby.classList.add('hidden');
+      telaPergunta.classList.add('hidden');
+      telaFim.classList.remove('hidden');
+
+      fSubtitulo.textContent = d.titulo + ' · ' + d.perguntas +
+        (d.perguntas === 1 ? ' pergunta' : ' perguntas');
+
+      fRanking.replaceChildren();
+      d.ranking.forEach(function (linha) {
+        const p = PODIO[linha.posicao];
+        const li = document.createElement('li');
+        li.className = 'flex items-center justify-between gap-3 rounded-lg border ' +
+                       (p ? p.caixa : 'bg-base-200 border-base-300 p-3');
+
+        const esquerda = document.createElement('span');
+        esquerda.className = 'flex items-center gap-3 min-w-0';
+
+        const marca = document.createElement('span');
+        if (p) {
+          marca.className = p.medalha;
+          marca.textContent = p.emoji;
+        } else {
+          marca.className = 'w-7 h-7 rounded-full bg-base-300 text-neutral/70 ' +
+                            'text-sm font-bold flex items-center justify-center shrink-0';
+          marca.textContent = linha.posicao;
+        }
+
+        const nome = document.createElement('span');
+        nome.className = (p ? p.nome : 'font-medium text-neutral') + ' truncate';
+        nome.textContent = linha.apelido;
+        esquerda.append(marca, nome);
+
+        const pontos = document.createElement('span');
+        pontos.className = (p ? p.pontos : 'font-bold text-neutral') + ' shrink-0';
+        pontos.textContent = linha.pontos + ' pts';
+
+        li.append(esquerda, pontos);
+        fRanking.appendChild(li);
+      });
     }
 
     // wss quando a página está em https: o navegador recusa socket inseguro
@@ -318,6 +424,11 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
       socket.send(JSON.stringify({ acao: 'revelar' }));
     });
 
+    btnProxima.addEventListener('click', function () {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify({ acao: ehUltima ? 'finalizar' : 'proxima' }));
+    });
+
     function conectar() {
       const ws = new WebSocket(url);
       socket = ws;
@@ -329,6 +440,7 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
         if (dados.tipo === 'lobby') pintar(dados.jogadores);
         else if (dados.tipo === 'pergunta') mostrarPergunta(dados);
         else if (dados.tipo === 'resultado') mostrarResultado(dados);
+        else if (dados.tipo === 'fim') mostrarFim(dados);
         else if (dados.tipo === 'respostas') {
           pRespostas.textContent =
             dados.respondidas + ' de ' + dados.total + ' responderam';

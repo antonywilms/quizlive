@@ -281,7 +281,23 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
       - Ao entrar, host recebe push com lista atualizada de jogadores
       - Botão "Iniciar jogo" liberado quando há pelo menos 1 jogador
 
-- [ ] Passo 11 — Loop do jogo (WebSocket)  ← em andamento
+- [x] Passo 11 — Loop do jogo (WebSocket) — CONCLUÍDO
+      A rodada fecha de três formas: todos responderam, o cronômetro zerou, ou o
+      host clicou em "Mostrar resposta".
+
+      Sobre o temporizador (11d): cada conexão agenda o SEU próprio, em vez de
+      eleger um dono — o dono poderia desconectar e a sala travaria. O que impede
+      revelação repetida não é coordenação, é IDEMPOTÊNCIA: o disparo só
+      transmite se a rodada ainda estiver aberta, e quem chega depois encontra o
+      trabalho feito e desiste. O temporizador é cancelado ao revelar, ao
+      avançar, ao finalizar e ao desconectar; e rearmado quando alguém conecta no
+      meio de uma pergunta aberta, o que cobre o host que recarrega a página.
+      A folga de 0,5s antes de disparar evita a corrida com quem responde no
+      último instante.
+
+      Pódio: 1º com troféu, caixa dourada e texto grande; 2º e 3º com medalhas;
+      demais com o número. Nas duas telas, e o jogador ainda vê a própria linha
+      destacada.
       DECIDIDO em 03/08/2026: o estado da partida fica no POSTGRES, não no Redis.
       Ver CLAUDE.md para o raciocínio. Em resumo: com WebSocket a escrita é
       proporcional às respostas (~300 por partida), o Redis criaria uma segunda
@@ -367,7 +383,32 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
             - Verificado: 40 checks, incluindo a curva da fórmula, a revelação
               não acontecendo com gente faltando, jogador tentando revelar sendo
               ignorado, e resposta após a revelação sendo recusada
-      - [ ] 11d — Avançar entre perguntas até o fim
+      - [x] 11d — Avançar entre perguntas até o fim
+            - avancar() muda índice, marco do cronômetro e marca de revelado
+              JUNTOS: esquecer qualquer um faria a pergunta nova nascer errada,
+              já fechada ou com o tempo da anterior correndo
+            - Só avança com a rodada revelada — pular sem revelar deixaria o
+              jogador sem saber se acertou a anterior
+            - Na última, o mesmo botão vira "Ver resultado final" e finaliza. Um
+              botão só, porque dois parecidos lado a lado convidam ao clique errado
+            - finalizar() grava final_position em cada participante: a posição
+              vira coluna, não algo recalculado depois, porque o histórico
+              precisa registrar a classificação daquele dia
+            - O ranking final lista TODOS os jogadores, não só os primeiros —
+              quem ficou em nono também quer se encontrar. Com rolagem no celular
+            - O apelido chega ao JavaScript por json_script: interpolar direto no
+              meio do script seria injeção, já que o nome é digitado por quem entra
+            - BUG CORRIGIDO: "Encerrar partida" tinha nascido DENTRO da tela-lobby,
+              e como o JavaScript esconde o lobby ao iniciar o jogo, o botão sumia
+              exatamente quando passava a ser necessário. Não havia como abandonar
+              uma partida em andamento
+            - Dashboard passou a mostrar partidas abertas, com PIN, contagem de
+              jogadores, "Voltar à sala" e "Encerrar". Sem isso, uma partida ficava
+              invisível depois que o host fechava a aba, e clicar "Jogar" o levava
+              de volta a ela sem explicação
+            - Verificado: 40 checks, incluindo o ciclo completo de 3 perguntas até
+              o ranking final, e uma checagem no DOM real (headless) provando que
+              o botão de encerrar sobrevive ao lobby ser escondido
 
       O coração do tempo real:
       - Estado da partida: pergunta atual, quem respondeu, placar, cronômetro

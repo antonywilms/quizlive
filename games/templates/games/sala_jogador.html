@@ -4,6 +4,19 @@
 
 {% block content %}
 
+<div id="tela-fim" class="hidden w-full max-w-sm">
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body items-center gap-3 py-8 text-center">
+      <p class="text-sm text-neutral/60">Fim de jogo</p>
+      <p id="f-posicao" class="text-4xl font-bold text-primary"></p>
+      <p id="f-pontos" class="text-sm text-neutral/70"></p>
+
+      <ol id="f-ranking" class="flex flex-col gap-1 w-full mt-4 border-t
+          border-base-300 pt-4 max-h-72 overflow-y-auto"></ol>
+    </div>
+  </div>
+</div>
+
 {% comment %}
 Espera e pergunta no mesmo documento, pelo mesmo motivo da tela do host: trocar
 de tela sem reabrir o WebSocket.
@@ -84,6 +97,7 @@ de tela sem reabrir o WebSocket.
 {% endblock %}
 
 {% block extra_body %}
+{{ jogador.nickname|json_script:"apelido-jogador" }}
 <script>
   (function () {
     const contagem = document.getElementById('contagem');
@@ -97,6 +111,25 @@ de tela sem reabrir o WebSocket.
     const pAlternativas = document.getElementById('p-alternativas');
 
     const pAviso = document.getElementById('p-aviso');
+    const telaFim = document.getElementById('tela-fim');
+    const fPosicao = document.getElementById('f-posicao');
+    const fPontos = document.getElementById('f-pontos');
+    const fRanking = document.getElementById('f-ranking');
+    // json_script escreve o valor como JSON dentro de uma tag própria e escapa o
+    // que precisa. Interpolar o apelido direto no meio do JavaScript seria um
+    // caminho de injeção — o nome é digitado por quem entra na sala.
+    const APELIDO = JSON.parse(document.getElementById('apelido-jogador').textContent);
+
+    // Mesmo pódio da tela do host, na escala do celular.
+    const PODIO = {
+      1: { emoji: '🏆', caixa: 'bg-warning/15', medalha: 'text-2xl shrink-0',
+           nome: 'font-bold text-neutral', pontos: 'font-bold text-neutral' },
+      2: { emoji: '🥈', caixa: 'bg-base-200', medalha: 'text-xl shrink-0',
+           nome: 'font-semibold text-sm text-neutral', pontos: 'font-semibold text-sm text-neutral' },
+      3: { emoji: '🥉', caixa: 'bg-base-200', medalha: 'text-xl shrink-0',
+           nome: 'font-semibold text-sm text-neutral', pontos: 'font-semibold text-sm text-neutral' },
+    };
+
     const pResultado = document.getElementById('p-resultado');
     const rVeredito = document.getElementById('r-veredito');
     const rPontos = document.getElementById('r-pontos');
@@ -160,6 +193,57 @@ de tela sem reabrir o WebSocket.
                             (seu.total || 0) + ' no total';
       rPosicao.textContent = seu.posicao ? (seu.posicao + 'º lugar') : '';
       pResultado.classList.remove('hidden');
+    }
+
+    function mostrarFim(d) {
+      clearInterval(cronometro);
+      telaEspera.classList.add('hidden');
+      telaPergunta.classList.add('hidden');
+      telaFim.classList.remove('hidden');
+
+      // Descobre a linha do próprio jogador comparando o apelido, que é único
+      // dentro da partida por constraint do banco.
+      const meu = d.ranking.find(function (l) { return l.apelido === APELIDO; });
+      fPosicao.textContent = meu ? meu.posicao + 'º' : '—';
+      fPontos.textContent = meu
+        ? meu.pontos + ' pontos de ' + d.ranking.length +
+          (d.ranking.length === 1 ? ' jogador' : ' jogadores')
+        : '';
+
+      // TODOS os jogadores, não só os primeiros: quem ficou em nono lugar também
+      // quer se encontrar na lista. A rolagem resolve a altura no celular.
+      fRanking.replaceChildren();
+      d.ranking.forEach(function (linha) {
+        const p = PODIO[linha.posicao];
+        const souEu = linha.apelido === APELIDO;
+        const li = document.createElement('li');
+        li.className = 'flex items-center justify-between gap-3 rounded-lg px-2 py-1 ' +
+                       (p ? p.caixa : '') + (souEu ? ' ring-2 ring-primary/40' : '');
+
+        const esquerda = document.createElement('span');
+        esquerda.className = 'flex items-center gap-2 min-w-0';
+
+        const marca = document.createElement('span');
+        if (p) {
+          marca.className = p.medalha;
+          marca.textContent = p.emoji;
+        } else {
+          marca.className = 'text-xs text-neutral/50 w-6 shrink-0';
+          marca.textContent = linha.posicao + 'º';
+        }
+
+        const nome = document.createElement('span');
+        nome.className = (p ? p.nome : 'text-sm text-neutral') + ' truncate';
+        nome.textContent = linha.apelido;
+        esquerda.append(marca, nome);
+
+        const pts = document.createElement('span');
+        pts.className = (p ? p.pontos : 'text-sm font-semibold text-neutral') + ' shrink-0';
+        pts.textContent = linha.pontos;
+
+        li.append(esquerda, pts);
+        fRanking.appendChild(li);
+      });
     }
 
     const MOTIVOS = {
@@ -248,6 +332,11 @@ de tela sem reabrir o WebSocket.
 
         if (dados.tipo === 'resultado') {
           mostrarResultado(dados);
+          return;
+        }
+
+        if (dados.tipo === 'fim') {
+          mostrarFim(dados);
           return;
         }
 

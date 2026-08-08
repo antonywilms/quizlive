@@ -334,6 +334,57 @@ class GameSession(models.Model):
         ).count()
         return respondidas, self.participants.count()
 
+    def avancar(self):
+        """Vai para a proxima pergunta. Devolve o payload dela, ou None no fim.
+
+        As tres coisas mudam JUNTAS de proposito: o indice, o marco do
+        cronometro e a marca de revelado. Esquecer qualquer uma faria a pergunta
+        nova nascer errada — ja fechada, ou com o tempo da anterior correndo.
+        """
+        if self.status != self.Status.ACTIVE:
+            return None
+        proximo = (self.current_question_index or 0) + 1
+        if proximo >= len(self.perguntas):
+            return None
+
+        self.current_question_index = proximo
+        self.question_started_at = timezone.now()
+        self.revealed_question_index = None
+        self.save(update_fields=[
+            'current_question_index', 'question_started_at', 'revealed_question_index',
+        ])
+        return self.payload_pergunta()
+
+    def finalizar(self):
+        """Encerra a partida e congela o ranking."""
+        # A posicao final vira coluna gravada, e nao algo recalculado depois:
+        # o placar continuaria mudando se um dia houvesse revisao de pontos, e o
+        # historico precisa registrar a classificacao daquele dia.
+        for posicao, jogador in enumerate(
+            self.participants.order_by('-score', 'joined_at'), start=1
+        ):
+            jogador.final_position = posicao
+            jogador.save(update_fields=['final_position'])
+
+        self.encerrar()
+        return self.payload_final()
+
+    def payload_final(self):
+        ranking = self.participants.order_by('final_position', '-score', 'joined_at')
+        return {
+            'tipo': 'fim',
+            'titulo': self.quiz_snapshot.get('title', ''),
+            'perguntas': len(self.perguntas),
+            'ranking': [
+                {
+                    'posicao': j.final_position,
+                    'apelido': j.nickname,
+                    'pontos': j.score,
+                }
+                for j in ranking
+            ],
+        }
+
     def encerrar(self):
         """Fecha a partida e devolve o PIN para circulacao."""
         self.status = self.Status.FINISHED

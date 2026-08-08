@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 from asgiref.sync import async_to_sync
@@ -99,6 +100,10 @@ class GameConsumer(AsyncWebsocketConsumer):
                     if self.participante_pk is not None:
                         resultado['seu'] = await self._resultado_pessoal()
                     await self.send(text_data=json.dumps(resultado))
+                else:
+                    # Rodada ainda aberta: rearma o temporizador. Cobre o host
+                    # que recarregou a pagina no meio da pergunta.
+                    self._agendar_fim_do_tempo(payload.get('restante'))
             return
 
         # Transmite para o GRUPO, nao so para quem acabou de chegar: e assim que
@@ -107,6 +112,9 @@ class GameConsumer(AsyncWebsocketConsumer):
         await self._transmitir_lobby()
 
     async def disconnect(self, code):
+        # Solta o temporizador junto com a conexao, senao ele ficaria pendurado
+        # esperando para revelar uma rodada que talvez nem exista mais.
+        self._cancelar_timer()
         # getattr porque connect() pode ter fechado antes de definir o grupo.
         grupo = getattr(self, 'grupo', None)
         if grupo:
@@ -159,8 +167,30 @@ class GameConsumer(AsyncWebsocketConsumer):
                 return
             await self._revelar()
 
+        elif acao == 'proxima':
+            if not self.eh_host:
+                return
+            payload = await self._avancar()
+            if payload:
+                await self.channel_layer.group_send(
+                    self.grupo, {'type': 'pergunta.nova', 'payload': payload}
+                )
+                await self._transmitir_contagem()
+
+        elif acao == 'finalizar':
+            if not self.eh_host:
+                return
+            payload = await self._finalizar()
+            if payload:
+                await self.channel_layer.group_send(
+                    self.grupo, {'type': 'fim.partida', 'payload': payload}
+                )
+
     async def pergunta_nova(self, event):
         await self.send(text_data=json.dumps(event['payload']))
+        # Toda conexao que ve uma pergunta nova arma o proprio temporizador. Se
+        # o host cair no meio, alguem ainda fecha a rodada.
+        self._agendar_fim_do_tempo(event['payload'].get('restante'))
 
     async def respostas_contagem(self, event):
         await self.send(text_data=json.dumps(event['payload']))
@@ -168,23 +198,68 @@ class GameConsumer(AsyncWebsocketConsumer):
     async def resultado_rodada(self, event):
         """Entrega o resultado, acrescentando a parte pessoal de cada conexao.
 
+        Cancela o temporizador local: a rodada fechou, seja por tempo, por todos
+        terem respondido ou por clique do host.
+
         O grupo carrega so o que e igual para todos (qual era a certa, quantos
         escolheram cada uma, ranking). Quanto VOCE fez e diferente em cada tela,
         entao e calculado aqui, ja sabendo de quem e esta conexao. Mandar o
         resultado de todos para todos seria vazar dado alheio a toa.
         """
+        self._cancelar_timer()
         payload = dict(event['payload'])
         if self.participante_pk is not None:
             payload['seu'] = await self._resultado_pessoal()
         await self.send(text_data=json.dumps(payload))
 
-    async def _revelar(self):
-        payload = await self._revelar_resultado()
+    async def fim_partida(self, event):
+        self._cancelar_timer()
+        """Ranking final. Nao fecha o socket: a tela fica de pe para a sala ver.
+
+        Quem fecha e o encerramento pelo host (partida_encerrada), que e outra
+        coisa — la a partida foi abandonada, aqui ela terminou.
+        """
+        await self.send(text_data=json.dumps(event['payload']))
+
+    async def _revelar(self, apenas_se_aberta=False):
+        payload = await self._revelar_resultado(apenas_se_aberta)
         if payload is None:
             return
+        self._cancelar_timer()
         await self.channel_layer.group_send(
             self.grupo, {'type': 'resultado.rodada', 'payload': payload}
         )
+
+    # ── Fim do tempo ────────────────────────────────────────────────────────
+    # A rodada precisa fechar sozinha quando o cronometro zera, senao um jogador
+    # que simplesmente nao responde trava a sala ate o host clicar.
+    #
+    # Cada conexao agenda o seu proprio temporizador — coordenar quem agenda
+    # seria mais fragil, porque o dono poderia desconectar. O que impede a
+    # rodada de ser revelada varias vezes NAO e a coordenacao, e a idempotencia:
+    # o disparo so transmite se a rodada ainda estiver aberta, e quem chega
+    # depois encontra o trabalho feito e desiste.
+
+    def _agendar_fim_do_tempo(self, segundos):
+        self._cancelar_timer()
+        if segundos is None or segundos <= 0:
+            return
+        self._timer = asyncio.create_task(self._esperar_e_revelar(segundos))
+
+    def _cancelar_timer(self):
+        tarefa = getattr(self, '_timer', None)
+        if tarefa is not None and not tarefa.done():
+            tarefa.cancel()
+        self._timer = None
+
+    async def _esperar_e_revelar(self, segundos):
+        try:
+            # A folga evita uma corrida com quem responde no ultimo instante: o
+            # servidor recusaria a resposta e revelaria no mesmo momento.
+            await asyncio.sleep(segundos + 0.5)
+        except asyncio.CancelledError:
+            return
+        await self._revelar(apenas_se_aberta=True)
 
     async def lobby_update(self, event):
         """Entrega a mensagem do grupo para o navegador.
@@ -271,6 +346,24 @@ class GameConsumer(AsyncWebsocketConsumer):
         return partida.registrar_resposta(participante, indice)
 
     @database_sync_to_async
+    def _avancar(self):
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        if partida is None:
+            return None
+        # So avanca com a rodada fechada: pular sem revelar deixaria o jogador
+        # sem saber se acertou a anterior.
+        if partida.revealed_question_index != partida.current_question_index:
+            return None
+        return partida.avancar()
+
+    @database_sync_to_async
+    def _finalizar(self):
+        partida = GameSession.objects.filter(pk=self.partida_pk).first()
+        if partida is None or partida.status != GameSession.Status.ACTIVE:
+            return None
+        return partida.finalizar()
+
+    @database_sync_to_async
     def _resultado_ja_revelado(self):
         """Monta o resultado so se ele JA tinha sido revelado.
 
@@ -291,9 +384,15 @@ class GameConsumer(AsyncWebsocketConsumer):
         return bool(partida and partida.todos_responderam())
 
     @database_sync_to_async
-    def _revelar_resultado(self):
+    def _revelar_resultado(self, apenas_se_aberta=False):
         partida = GameSession.objects.filter(pk=self.partida_pk).first()
         if partida is None or partida.status != GameSession.Status.ACTIVE:
+            return None
+        if (
+            apenas_se_aberta
+            and partida.revealed_question_index == partida.current_question_index
+        ):
+            # Alguem chegou antes (todos responderam, ou o host clicou).
             return None
         return partida.revelar_resultado()
 
