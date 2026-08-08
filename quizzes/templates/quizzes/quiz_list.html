@@ -22,6 +22,55 @@
   </a>
 </div>
 
+{% comment %}
+Partidas abertas em destaque. Elas ocupam um PIN e deixam jogadores entrarem numa
+sala sem dono; se não aparecessem aqui, o host que fechou a aba não teria como
+saber que existem — nem como encerrá-las.
+{% endcomment %}
+{% for partida in partidas_abertas %}
+  <div class="alert alert-info mb-4 flex flex-wrap items-center gap-3">
+    <span class="flex-1">
+      <strong>
+        {% if partida.status == 'active' %}Partida em andamento{% else %}Sala aberta{% endif %}
+      </strong>
+      · PIN {{ partida.pin }} ·
+      {{ partida.quiz_snapshot.title }} ·
+      {% with n=partida.participants.count %}
+        {% if n == 1 %}1 jogador{% else %}{{ n }} jogadores{% endif %}
+      {% endwith %}
+    </span>
+    <a href="{% url 'games:sala_host' partida.pin %}" class="btn btn-sm">Voltar à sala</a>
+    <button type="button" class="btn btn-sm btn-error"
+            onclick="document.getElementById('modal-fim-{{ partida.pk }}').showModal()">
+      Encerrar
+    </button>
+  </div>
+
+  <dialog id="modal-fim-{{ partida.pk }}" class="modal">
+    <div class="modal-box">
+      <h3 class="text-lg font-bold text-neutral">Encerrar partida</h3>
+      <p class="py-4 text-sm text-neutral/70">
+        A sala <strong>{{ partida.pin }}</strong> será fechada.
+        {% with n=partida.participants.count %}
+          {% if n %}
+            {% if n == 1 %}1 jogador está{% else %}{{ n }} jogadores estão{% endif %}
+            na partida e {% if n == 1 %}será mandado{% else %}serão mandados{% endif %} de volta.
+          {% endif %}
+        {% endwith %}
+        Esta ação não pode ser desfeita.
+      </p>
+      <div class="modal-action">
+        <form method="dialog"><button class="btn btn-outline">Cancelar</button></form>
+        <form method="post" action="{% url 'games:encerrar' partida.pin %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-error">Encerrar</button>
+        </form>
+      </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>fechar</button></form>
+  </dialog>
+{% endfor %}
+
 {% if quizzes %}
 
   {# ── Grid de cards ─────────────────────────────────────────────────────── #}

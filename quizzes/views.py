@@ -49,6 +49,21 @@ class QuizListView(OwnerQuizMixin, ListView):
             .order_by('-created_at')
         )
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Partidas abertas deste host. Sem isto, uma partida em andamento fica
+        # invisivel depois que o host sai da tela dela: ele nao tem como saber
+        # que existe, nem qual e o PIN, e clicar "Jogar" o levaria de volta para
+        # ela sem explicacao.
+        from games.models import GameSession
+
+        context['partidas_abertas'] = (
+            GameSession.objects
+            .filter(host=self.request.user, status__in=GameSession.ABERTAS)
+            .order_by('-created_at')
+        )
+        return context
+
 
 class QuizCreateView(LoginRequiredMixin, SuccessMessageMixin, CreateView):
     model = Quiz
