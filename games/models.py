@@ -324,6 +324,64 @@ class GameSession(models.Model):
             'posicao': posicao,
         }
 
+    def estatisticas(self):
+        """Desempenho pergunta a pergunta, montado do snapshot + respostas.
+
+        Tudo vem do que ficou gravado na partida: o snapshot diz quais eram as
+        perguntas e alternativas naquele dia, e as respostas dizem o que a sala
+        escolheu. Nada aqui consulta o Quiz atual — ele pode ter mudado ou nem
+        existir mais.
+        """
+        respostas = Response.objects.filter(participant__session=self)
+        por_pergunta = {}
+        for resposta in respostas:
+            por_pergunta.setdefault(resposta.question_index, []).append(resposta)
+
+        jogadores = self.participants.count()
+        linhas = []
+        for indice, pergunta in enumerate(self.perguntas):
+            do_indice = por_pergunta.get(indice, [])
+            acertos = sum(1 for r in do_indice if r.is_correct)
+            correta = next(
+                (i for i, o in enumerate(pergunta['options']) if o['is_correct']), None
+            )
+            linhas.append({
+                'numero': indice + 1,
+                'texto': pergunta['text'],
+                'tempo': pergunta['time_limit'],
+                'correta': correta,
+                'alternativas': [
+                    {
+                        'texto': opcao['text'],
+                        'correta': i == correta,
+                        'escolhas': sum(1 for r in do_indice if r.selected_index == i),
+                    }
+                    for i, opcao in enumerate(pergunta['options'])
+                ],
+                'respondidas': len(do_indice),
+                'sem_resposta': max(0, jogadores - len(do_indice)),
+                'acertos': acertos,
+                'percentual': round(100 * acertos / len(do_indice)) if do_indice else 0,
+            })
+        return linhas
+
+    def resumo(self):
+        """Numeros gerais da partida, para o topo da pagina de estatisticas."""
+        respostas = Response.objects.filter(participant__session=self)
+        total = respostas.count()
+        acertos = respostas.filter(is_correct=True).count()
+        duracao = None
+        if self.started_at and self.finished_at:
+            duracao = int((self.finished_at - self.started_at).total_seconds())
+        return {
+            'jogadores': self.participants.count(),
+            'perguntas': len(self.perguntas),
+            'respostas': total,
+            'acertos': acertos,
+            'aproveitamento': round(100 * acertos / total) if total else 0,
+            'duracao_segundos': duracao,
+        }
+
     def contagem_respostas(self):
         """Quantos ja responderam a pergunta atual, de quantos estao na sala."""
         if self.current_question_index is None:

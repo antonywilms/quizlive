@@ -420,7 +420,33 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
       - Host clica "Próxima" → repete o loop
       - Última pergunta → servidor encerra a sessão (ver Passo 12)
 
-- [ ] Passo 12 — Fim de jogo e histórico
+- [x] Passo 12 — Fim de jogo e histórico
+      Boa parte já vinha pronta: as respostas são gravadas ao vivo desde o 11b e
+      o ranking final foi empurrado por WebSocket no 11d. Faltava a consulta.
+      - /partidas/historico/ lista as partidas jogadas, com data, PIN, número de
+        jogadores e o campeão. Exclui salas que nunca começaram (started_at
+        nulo): são lixo de tentativa, não histórico
+      - /partidas/<pk>/estatisticas/ mostra jogadores, perguntas, aproveitamento
+        e duração no topo; depois o desempenho pergunta a pergunta, com a
+        distribuição das escolhas em barras, e a classificação final
+      - A cor do percentual sinaliza dificuldade (verde ≥70%, âmbar ≥40%,
+        vermelho abaixo) — é o que interessa a quem treina equipe de vendas
+      - Tudo sai do snapshot e das respostas gravadas. Nada consulta o Quiz
+        atual, que pode ter mudado ou nem existir: testado apagando o quiz e
+        confirmando que as estatísticas seguem calculáveis
+      - As rotas /partidas/historico/ e /partidas/<pk>/estatisticas/ vêm ANTES
+        das rotas com <str:pin>, senão o conversor str engoliria "historico"
+      - Sidebar: "Histórico" virou link. "Estatísticas" saiu do menu — elas são
+        de uma partida específica, alcançadas clicando nela no histórico
+      - Apagar do histórico: botão na lista e na página de estatísticas, com
+        modal de confirmação. Só POST, e só partidas ENCERRADAS — para uma em
+        andamento a ação correta é encerrar, que é outra coisa. O cascade leva
+        participantes e respostas; o quiz não é afetado, e o modal diz isso
+      - Na lista, o botão fica FORA do <a> do item: botão dentro de link é HTML
+        inválido e o clique ficaria ambíguo
+      - Verificado: 39 + 25 checks, incluindo isolamento entre hosts, o
+        histórico sobrevivendo à exclusão do quiz, e partida em andamento não
+        sendo apagável
       Encerramento limpo da partida:
       - Ao encerrar: gravar GameSession/Participant/Response no Postgres
       - Limpar estado do Redis para aquele PIN
@@ -531,6 +557,17 @@ Descartado de propósito (era do antigo e não deve voltar):
   entregava o banco inteiro por URL, e não faz sentido com Postgres gerenciado.
 - Atualizar produção copiando arquivos na mão. O `git push` → Railway substitui.
 
+## Landing e cadastro (decidido em 07/08/2026, a fazer depois do Passo 12)
+A landing saiu de "deixado para depois": hoje a raiz `/` devolve 404, que é a
+primeira coisa que qualquer visitante encontra.
+- Página de apresentação em `/`, moderna e responsiva, com os pontos fortes e
+  aplicações do produto.
+- Quem já está logado VÊ a landing mesmo assim; o botão principal muda para
+  "Ir para meus quizzes". Assim dá para mostrá-la a alguém sem sair da conta.
+- CADASTRO entra junto: hoje só existem login, logout e recuperação de senha, e
+  contas são criadas pelo admin. Um botão "Criar conta" que não leva a lugar
+  nenhum tornaria a página uma vitrine falsa.
+
 ## Deixado para depois (de propósito)
-Cobrança/assinaturas, organizações/times, papéis e permissões, landing de vendas.
+Cobrança/assinaturas, organizações/times, papéis e permissões.
 Fácil de adicionar quando (e se) o projeto for comercial.

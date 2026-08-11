@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}{{ partida.quiz_snapshot.title }} — Estatísticas — QuizLive{% endblock %}
+
+{% block content %}
+
+<a href="{% url 'games:historico' %}"
+   class="inline-flex items-center gap-1 text-sm text-neutral/60 hover:text-primary mb-4">
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+       stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+  </svg>
+  Voltar para o histórico
+</a>
+
+<div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-neutral">
+      {{ partida.quiz_snapshot.title|default:"Quiz sem título" }}
+    </h1>
+    <p class="text-sm text-neutral/60 mt-1">
+      {{ partida.started_at|date:"d/m/Y H:i" }} · PIN {{ partida.pin }}
+    </p>
+  </div>
+
+  <button type="button" class="btn btn-outline btn-error btn-sm"
+          onclick="document.getElementById('modal-apagar').showModal()">
+    Remover do histórico
+  </button>
+</div>
+
+{# ── Números gerais ──────────────────────────────────────────────────────── #}
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+  {% for rotulo, valor in resumo_cards %}
+    <div class="card bg-base-100 border border-base-300 shadow-sm">
+      <div class="card-body p-5">
+        <p class="text-xs text-neutral/50 uppercase tracking-wide">{{ rotulo }}</p>
+        <p class="text-2xl font-bold text-neutral mt-1">{{ valor }}</p>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="grid gap-6 lg:grid-cols-3">
+
+  {# ── Desempenho por pergunta ───────────────────────────────────────────── #}
+  <div class="lg:col-span-2 flex flex-col gap-4">
+    <h2 class="font-semibold text-neutral">Desempenho por pergunta</h2>
+
+    {% for pergunta in perguntas %}
+      <div class="card bg-base-100 border border-base-300 shadow-sm">
+        <div class="card-body p-5 gap-3">
+
+          <div class="flex items-start gap-3">
+            <span class="shrink-0 w-7 h-7 rounded-full bg-primary/10 text-primary
+                         text-sm font-semibold flex items-center justify-center">
+              {{ pergunta.numero }}
+            </span>
+            <div class="flex-1 min-w-0">
+              <p class="font-medium text-neutral">{{ pergunta.texto }}</p>
+              <p class="text-xs text-neutral/50 mt-1">
+                {{ pergunta.acertos }} de {{ pergunta.respondidas }} acertaram
+                {% if pergunta.sem_resposta %}
+                  · {{ pergunta.sem_resposta }} não respondeu
+                {% endif %}
+                · {{ pergunta.tempo }}s
+              </p>
+            </div>
+            {% comment %}
+            A cor do percentual é um sinal de dificuldade: vermelho abaixo de 40%
+            indica pergunta que a equipe não domina — que é o que interessa a
+            quem usa isso para treinar time de vendas.
+            {% endcomment %}
+            <span class="shrink-0 text-lg font-bold
+                         {% if pergunta.percentual >= 70 %}text-secondary
+                         {% elif pergunta.percentual >= 40 %}text-warning
+                         {% else %}text-error{% endif %}">
+              {{ pergunta.percentual }}%
+            </span>
+          </div>
+
+          <ul class="flex flex-col gap-2 pl-10">
+            {% for alternativa in pergunta.alternativas %}
+              <li>
+                <div class="flex items-center gap-2 text-sm">
+                  {% if alternativa.correta %}
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                         stroke-width="2" stroke="currentColor"
+                         class="w-4 h-4 text-secondary shrink-0">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                    </svg>
+                  {% else %}
+                    <span class="w-4 h-4 shrink-0"></span>
+                  {% endif %}
+                  <span class="{% if alternativa.correta %}text-neutral font-medium{% else %}text-neutral/60{% endif %} flex-1 min-w-0 truncate">
+                    {{ alternativa.texto }}
+                  </span>
+                  <span class="text-xs text-neutral/50 shrink-0">{{ alternativa.escolhas }}</span>
+                </div>
+                {% comment %}
+                Barra proporcional. Usa style porque a largura é um dado, não um
+                valor de design — não existe classe do Tailwind para "37%".
+                {% endcomment %}
+                <div class="h-1.5 rounded-full bg-base-200 mt-1 ml-6 overflow-hidden">
+                  <div class="h-full rounded-full
+                              {% if alternativa.correta %}bg-secondary{% else %}bg-neutral/25{% endif %}"
+                       style="width: {% widthratio alternativa.escolhas pergunta.respondidas 100 %}%"></div>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  {# ── Classificação final ───────────────────────────────────────────────── #}
+  <div class="card bg-base-100 border border-base-300 shadow-sm h-fit">
+    <div class="card-body gap-3">
+      <h2 class="font-semibold text-neutral">Classificação final</h2>
+
+      <ol class="flex flex-col gap-2">
+        {% for jogador in ranking %}
+          <li class="flex items-center justify-between gap-3 rounded-lg px-2 py-2
+                     {% if jogador.final_position == 1 %}bg-warning/15{% endif %}">
+            <span class="flex items-center gap-2 min-w-0">
+              {% if jogador.final_position == 1 %}
+                <span class="text-xl shrink-0">🏆</span>
+              {% elif jogador.final_position == 2 %}
+                <span class="text-lg shrink-0">🥈</span>
+              {% elif jogador.final_position == 3 %}
+                <span class="text-lg shrink-0">🥉</span>
+              {% else %}
+                <span class="text-xs text-neutral/50 w-5 shrink-0">{{ jogador.final_position }}º</span>
+              {% endif %}
+              <span class="text-sm text-neutral truncate">{{ jogador.nickname }}</span>
+            </span>
+            <span class="text-sm font-semibold text-neutral shrink-0">{{ jogador.score }}</span>
+          </li>
+        {% empty %}
+          <li class="text-sm text-neutral/50 py-4 text-center">Ninguém participou.</li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+</div>
+
+<dialog id="modal-apagar" class="modal">
+  <div class="modal-box">
+    <h3 class="text-lg font-bold text-neutral">Remover do histórico</h3>
+    <p class="py-4 text-sm text-neutral/70">
+      Apagar esta partida de
+      <strong>{{ partida.quiz_snapshot.title|default:"Quiz sem título" }}</strong>?
+      {% with n=resumo.jogadores %}
+        {% if n %}
+          As respostas {% if n == 1 %}do jogador{% else %}dos {{ n }} jogadores{% endif %}
+          e o placar serão apagados junto.
+        {% endif %}
+      {% endwith %}
+      O quiz em si não é afetado. Esta ação não pode ser desfeita.
+    </p>
+    <div class="modal-action">
+      <form method="dialog"><button class="btn btn-outline">Cancelar</button></form>
+      <form method="post" action="{% url 'games:apagar' partida.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-error">Apagar</button>
+      </form>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>fechar</button></form>
+</dialog>
+
+{% endblock %}

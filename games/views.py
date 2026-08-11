@@ -1,11 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import IntegrityError
+from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
-from django.views.generic import DetailView, FormView
+from django.views.generic import DetailView, FormView, ListView
 
 from quizzes.models import Quiz
 
@@ -76,6 +77,85 @@ class EncerrarPartidaView(LoginRequiredMixin, View):
         avisar_partida_encerrada(partida.pin)
         messages.success(request, f'Partida {partida.pin} encerrada.')
         return redirect('quizzes:list')
+
+
+class HistoricoView(LoginRequiredMixin, ListView):
+    """Partidas que este host ja realizou."""
+
+    template_name = 'games/historico.html'
+    context_object_name = 'partidas'
+    paginate_by = 15
+
+    def get_queryset(self):
+        return (
+            GameSession.objects
+            .filter(host=self.request.user, status=GameSession.Status.FINISHED)
+            # started_at nulo = sala aberta que nunca virou jogo. Isso e lixo de
+            # tentativa, nao historico: mostrar so encheria a lista de ruido.
+            .exclude(started_at__isnull=True)
+            .annotate(n_jogadores=Count('participants', distinct=True))
+            .order_by('-started_at')
+        )
+
+
+class ExcluirPartidaView(LoginRequiredMixin, View):
+    """Apaga uma partida do historico.
+
+    So POST: apagar muda o estado do sistema, e um link GET seria seguido por
+    pre-carregamento do navegador. So partidas ENCERRADAS podem ser apagadas —
+    para uma em andamento a acao correta e encerrar, que e outra coisa.
+    """
+
+    def post(self, request, pk):
+        partida = get_object_or_404(
+            GameSession,
+            pk=pk,
+            host=request.user,
+            status=GameSession.Status.FINISHED,
+        )
+        titulo = partida.quiz_snapshot.get('title', 'Partida')
+        # O cascade leva participantes e respostas junto: a partida e a unidade
+        # do historico, nao faria sentido guardar as respostas sem ela.
+        partida.delete()
+        messages.success(request, f'Partida de "{titulo}" removida do histórico.')
+        return redirect('games:historico')
+
+
+class EstatisticasView(LoginRequiredMixin, DetailView):
+    """Desempenho de uma partida, pergunta a pergunta."""
+
+    template_name = 'games/estatisticas.html'
+    context_object_name = 'partida'
+
+    def get_queryset(self):
+        return GameSession.objects.filter(host=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        resumo = self.object.resumo()
+
+        # Os cartoes do topo saem prontos daqui, ja formatados. Fazer isso no
+        # template exigiria filtro para cada caso e espalharia a formatacao.
+        segundos = resumo['duracao_segundos']
+        if segundos is None:
+            duracao = '—'
+        elif segundos < 60:
+            duracao = f'{segundos}s'
+        else:
+            duracao = f'{segundos // 60}min {segundos % 60}s'
+
+        context['resumo'] = resumo
+        context['resumo_cards'] = [
+            ('Jogadores', resumo['jogadores']),
+            ('Perguntas', resumo['perguntas']),
+            ('Aproveitamento', f"{resumo['aproveitamento']}%"),
+            ('Duração', duracao),
+        ]
+        context['perguntas'] = self.object.estatisticas()
+        context['ranking'] = self.object.participants.order_by(
+            'final_position', '-score', 'joined_at'
+        )
+        return context
 
 
 class SalaHostView(LoginRequiredMixin, DetailView):
