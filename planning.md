@@ -469,9 +469,24 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
             `connected` só vale para a partida ao vivo.
             Limitação aceita: reinício do servidor no meio da partida deixa as
             marcas desatualizadas até cada jogador reconectar.
-      - [ ] 13b — Páginas de erro (404/500) e mensagens amigáveis  ← próximo
-            Hoje um endereço errado mostra a página de erro crua do Django.
-      - [ ] 13c — Auditoria de responsividade + collectstatic testado
+      - [x] 13b — Páginas de erro (404/500) e mensagens amigáveis (concluído)
+            400, 403, 403_csrf, 404 e 500, todas herdando de `erro.html`.
+            O Django as encontra pelo nome quando DEBUG=False; não precisou de
+            handler no urls.py.
+            A decisão que manda no desenho: a view de erro 500 do Django chama
+            `template.render()` SEM argumento — sem request, sem user, sem
+            processadores de contexto. Por isso `erro.html` estende
+            base_login.html e não base.html: com a sidebar, a página de erro
+            quebraria justamente quando algo já quebrou (o `{% csrf_token %}`
+            do botão de sair sairia vazio e `user.is_staff` seria testado num
+            usuário inexistente).
+            Regra para mexer nelas: nada de `{% csrf_token %}`, nada que dependa
+            de `request`, e `user` só dentro de `{% if %}`.
+            As mensagens do lado do jogador (PIN errado, apelido repetido,
+            partida encerrada) já eram amigáveis desde os passos 10 e 11.
+      - [ ] 13c — Auditoria de responsividade + collectstatic testado  ← próximo
+            Já apareceu um aviso a resolver aqui: rodando com DEBUG=False sai
+            `No directory at: staticfiles/`.
 
 - [ ] Passo 14 — Login social e confirmação de e-mail
       Pedido em 11/08/2026. Entra ANTES do deploy, que fica por último.

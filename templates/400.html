@@ -1,0 +1,18 @@
+{% extends "erro.html" %}
+
+{% comment %}
+400 é o pedido malformado. Na prática o caso que aparece em produção é o
+ALLOWED_HOSTS: alguém acessa o site por um endereço que o settings não conhece
+e o Django recusa antes de chegar em qualquer view.
+
+Como o 500, esta página renderiza com contexto reduzido — o pedido foi recusado
+justamente por não ser confiável, então nada aqui pode depender dele.
+{% endcomment %}
+
+{% block title %}Pedido inválido · QuizLive{% endblock %}
+{% block erro_codigo %}400{% endblock %}
+{% block erro_cabecalho %}Pedido inválido{% endblock %}
+{% block erro_explicacao %}
+  O navegador enviou algo que não conseguimos entender. Tente abrir a página
+  novamente pelo endereço principal.
+{% endblock %}

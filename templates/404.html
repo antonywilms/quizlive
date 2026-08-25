@@ -1,0 +1,30 @@
+{% extends "erro.html" %}
+
+{% comment %}
+O Django encontra este arquivo sozinho quando DEBUG=False — não precisa de
+handler404 no urls.py. Basta o nome ser 404.html e estar num diretório de
+templates da raiz, que é o caso do TEMPLATES['DIRS'].
+
+De propósito NÃO mostramos a mensagem da exceção, embora ela chegue no contexto
+como `exception`. As nossas são amigáveis ("Partida não encontrada"), mas as do
+próprio Django não: um objeto que não existe vira "No Quiz matches the given
+query", que entrega o nome do modelo para quem estiver sondando o site.
+{% endcomment %}
+
+{% block title %}Página não encontrada · QuizLive{% endblock %}
+{% block erro_codigo %}404{% endblock %}
+{% block erro_cabecalho %}Página não encontrada{% endblock %}
+{% block erro_explicacao %}
+  O endereço não existe, ou o que estava aqui foi removido.
+{% endblock %}
+
+{% block erro_extra %}
+  {% comment %}
+  A dica do PIN é o caso mais provável de 404 nesta aplicação: um jogador digita
+  um número errado, ou tenta entrar numa sala que o host já encerrou.
+  {% endcomment %}
+  <p class="text-xs text-neutral/40 border-t border-base-300 pt-4 mt-2 max-w-xs">
+    Se você estava entrando num jogo, confira o PIN com quem está apresentando —
+    ele deixa de valer quando a partida é encerrada.
+  </p>
+{% endblock %}

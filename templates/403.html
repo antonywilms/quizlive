@@ -1,0 +1,18 @@
+{% extends "erro.html" %}
+
+{% comment %}
+403 é o erro de "existe, mas não é seu". Nesta aplicação ele vem do
+OwnerQuizMixin: um host pedindo o quiz de outro host.
+
+Note que a maioria dos casos NÃO cai aqui de propósito. O mixin filtra por dono
+no queryset, então o quiz alheio simplesmente não é encontrado e vira 404 — o
+que é melhor, porque um 403 confirmaria que aquele id existe. Esta página cobre
+o que restar, como um PermissionDenied levantado direto.
+{% endcomment %}
+
+{% block title %}Sem acesso · QuizLive{% endblock %}
+{% block erro_codigo %}403{% endblock %}
+{% block erro_cabecalho %}Você não tem acesso a isso{% endblock %}
+{% block erro_explicacao %}
+  Esta página pertence a outra conta, ou exige que você entre primeiro.
+{% endblock %}

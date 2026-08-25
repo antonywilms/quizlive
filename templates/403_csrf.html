@@ -1,0 +1,26 @@
+{% extends "erro.html" %}
+
+{% comment %}
+Página específica da falha de CSRF. O Django a procura por este nome exato, e
+usá-la em vez do 403.html genérico importa porque a causa aqui quase nunca é
+ataque: é uma aba deixada aberta tempo demais, com o token já vencido. Dizer
+"você não tem acesso" mandaria a pessoa embora quando bastava recarregar.
+
+Como as outras, renderiza sem `request` — a view chama `t.render(c)` com um
+dicionário simples, sem processadores de contexto.
+{% endcomment %}
+
+{% block title %}Sessão expirada · QuizLive{% endblock %}
+{% block erro_codigo %}403{% endblock %}
+{% block erro_cabecalho %}Sua sessão expirou{% endblock %}
+{% block erro_explicacao %}
+  Esta página ficou aberta tempo demais e o envio não pôde ser confirmado.
+  Recarregue e tente de novo.
+{% endblock %}
+
+{% block erro_extra %}
+  <p class="text-xs text-neutral/40 border-t border-base-300 pt-4 mt-2 max-w-xs">
+    Se o problema se repetir, verifique se os cookies estão habilitados no
+    navegador — é deles que vem a confirmação.
+  </p>
+{% endblock %}
