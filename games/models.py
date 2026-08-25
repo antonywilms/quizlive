@@ -259,9 +259,39 @@ class GameSession(models.Model):
 
         return resposta, None
 
+    @property
+    def jogadores_conectados(self):
+        """Quem esta na sala AGORA, na ordem de chegada.
+
+        Existe como propriedade porque template do Django nao sabe filtrar:
+        `partida.participants.filter(...)` nao e escrevivel la. Usar sempre isto
+        nas telas ao vivo (sala de espera, contadores) e `participants` no
+        historico, onde conta todo mundo que jogou.
+        """
+        return self.participants.filter(connected=True).order_by('joined_at')
+
     def todos_responderam(self):
-        respondidas, total = self.contagem_respostas()
-        return total > 0 and respondidas >= total
+        """Todo mundo que ESTA na sala agora ja respondeu a pergunta atual?
+
+        Pergunta por participante, e nao comparando dois numeros, porque com
+        desconexao a comparacao mente. Imagine tres jogadores: A e B respondem,
+        A fecha o navegador. Sobram 2 conectados (B e C) e existem 2 respostas
+        (A e B) — "2 >= 2" diria que acabou, e a rodada fecharia com C ainda
+        escolhendo. O que interessa nao e quantas respostas existem, e sim se
+        falta alguem PRESENTE para responder.
+
+        Sala vazia devolve False de proposito: se todos cairem, quem decide o
+        que fazer e o host (ou o cronometro), nao uma revelacao automatica para
+        ninguem.
+        """
+        if self.current_question_index is None:
+            return False
+        conectados = self.participants.filter(connected=True)
+        if not conectados.exists():
+            return False
+        return not conectados.exclude(
+            responses__question_index=self.current_question_index
+        ).exists()
 
     def revelar_resultado(self):
         """Fecha a rodada e monta o que e comum a todas as telas.
@@ -303,7 +333,10 @@ class GameSession(models.Model):
             'correta': correta,
             'contagem': contagem,
             'respondidas': len(respostas),
-            'jogadores': self.participants.count(),
+            # Conectados, igual ao contador que corria durante a pergunta. Usar
+            # o total daria um salto estranho no fim da rodada ("4 de 5" virando
+            # "4 de 6") so porque alguem tinha saido la atras.
+            'jogadores': self.jogadores_conectados.count(),
             'ranking': [{'apelido': n, 'pontos': p} for n, p in ranking],
             'ultima': indice >= len(self.perguntas) - 1,
         }
@@ -383,14 +416,24 @@ class GameSession(models.Model):
         }
 
     def contagem_respostas(self):
-        """Quantos ja responderam a pergunta atual, de quantos estao na sala."""
+        """Quantos ja responderam a pergunta atual, de quantos estao na sala.
+
+        O denominador conta so quem esta CONECTADO. Quem fechou o navegador nao
+        e mais "alguem de quem se espera resposta", e mante-lo no total deixaria
+        o contador travado num numero que nunca seria alcancado.
+
+        Por isso o numerador pode passar o denominador: quem respondeu e so
+        depois saiu continua no numerador (respondeu de fato) e some do total.
+        Quem le isso e um "8 de 7"; e feio, mas e melhor que apagar uma resposta
+        real. As telas mostram os dois numeros so enquanto a rodada corre.
+        """
         if self.current_question_index is None:
             return 0, 0
         respondidas = Response.objects.filter(
             participant__session=self,
             question_index=self.current_question_index,
         ).count()
-        return respondidas, self.participants.count()
+        return respondidas, self.participants.filter(connected=True).count()
 
     def avancar(self):
         """Vai para a proxima pergunta. Devolve o payload dela, ou None no fim.
@@ -487,6 +530,17 @@ class Participant(models.Model):
     )
     nickname = models.CharField(max_length=20)
     score = models.PositiveIntegerField(default=0)
+    # Se o socket deste jogador esta aberto agora. Serve so para a partida ao
+    # vivo: quem fechou o navegador nao pode segurar a rodada nem aparecer na
+    # sala de espera. O historico continua contando TODO mundo que jogou —
+    # desconectar no fim nao apaga a participacao.
+    #
+    # Nasce False porque o jogador entra por HTTP e so vira "conectado" quando o
+    # WebSocket abre, um instante depois.
+    #
+    # Limitacao: se o servidor reiniciar no meio de uma partida, as marcas ficam
+    # desatualizadas ate cada jogador reconectar.
+    connected = models.BooleanField(default=False)
     # Preenchida so no fim, quando o ranking fecha.
     final_position = models.PositiveIntegerField(null=True, blank=True)
     joined_at = models.DateTimeField(auto_now_add=True)

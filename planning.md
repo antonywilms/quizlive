@@ -454,14 +454,55 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
       - Página de histórico do host: lista de partidas passadas com ranking
       - Página de estatísticas por partida: acertos por pergunta, pontuação
 
-- [ ] Passo 13 — Polimento e UX
-      Fechar as pontas antes do deploy:
-      - Responsividade (mobile para jogadores, desktop para host)
-      - Tratamento de desconexão (jogador que cai da sala)
-      - Validações e mensagens de erro amigáveis
-      - collectstatic testado localmente
+- [ ] Passo 13 — Polimento e UX  ← em andamento
+      Fechar as pontas antes do deploy. Sub-passos:
+      - [x] 13a — Desconexão do jogador (concluído)
+            `Participant.connected`, escrito quando o socket abre e fecha.
+            Quem sai some da sala de espera e para de contar em "X de Y
+            responderam"; se era o último que faltava responder, a rodada fecha
+            na hora em vez de esperar o cronômetro.
+            `todos_responderam()` passou a perguntar POR PARTICIPANTE e não a
+            comparar dois números: com desconexão a comparação dá falso
+            positivo (A e B respondem, A sai — sobram 2 respostas e 2 presentes,
+            e a conta antiga fecharia a rodada com C ainda escolhendo).
+            Histórico e estatísticas continuam contando todo mundo que jogou;
+            `connected` só vale para a partida ao vivo.
+            Limitação aceita: reinício do servidor no meio da partida deixa as
+            marcas desatualizadas até cada jogador reconectar.
+      - [ ] 13b — Páginas de erro (404/500) e mensagens amigáveis  ← próximo
+            Hoje um endereço errado mostra a página de erro crua do Django.
+      - [ ] 13c — Auditoria de responsividade + collectstatic testado
 
-- [ ] Passo 14 — Deploy no Railway
+- [ ] Passo 14 — Login social e confirmação de e-mail
+      Pedido em 11/08/2026. Entra ANTES do deploy, que fica por último.
+
+      Ferramenta provável: **django-allauth**. Ela resolve as duas coisas de uma
+      vez (provedores sociais e verificação de e-mail) e é a biblioteca padrão do
+      ecossistema — o projeto antigo já a usava.
+
+      ATENÇÃO, e é o ponto a decidir antes de começar: o allauth traz as PRÓPRIAS
+      telas de login, cadastro, logout e recuperação de senha. Adotá-lo significa
+      **substituir o cadastro construído em 11/08**, não somar a ele. O que foi
+      aprendido e as decisões de modelo continuam valendo (e-mail único, nome
+      obrigatório), mas o CadastroForm/CadastroView provavelmente saem. Vale
+      saber disso antes de investir mais naquelas telas.
+
+      Decisões pendentes:
+      - Quais provedores? Google é o óbvio para equipe corporativa; GitHub faria
+        sentido se o objetivo for portfólio.
+      - Serviço de e-mail. Em desenvolvimento dá para usar o backend de console
+        do Django, que imprime a mensagem no terminal e não custa nada. Em
+        produção precisa de um serviço de verdade; opções com camada gratuita:
+        Brevo (~300/dia), Resend (~100/dia) ou o SMTP do próprio Gmail com senha
+        de aplicativo (~500/dia).
+      - RISCO CONHECIDO, o mesmo do Redis: a configuração de e-mail de produção
+        não será exercitada aqui, então um erro nela só apareceria no deploy.
+      - OAuth exige registrar o aplicativo no provedor e configurar a URL de
+        retorno. Funciona com localhost em desenvolvimento, mas a URL de
+        produção só existirá depois do deploy — parte da configuração fica
+        pendente até lá.
+
+- [ ] Passo 15 — Deploy no Railway
       Ativar a configuração já preparada no Passo 6:
       - Criar projeto Railway, adicionar PostgreSQL + Redis
       - Configurar variáveis de ambiente no painel

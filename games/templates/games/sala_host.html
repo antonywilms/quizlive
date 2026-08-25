@@ -92,10 +92,19 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
   {# ── Quem já entrou ───────────────────────────────────────────────────────── #}
   <div class="card bg-base-100 border border-base-300 shadow-sm h-fit">
     <div class="card-body gap-4">
+      {% comment %}
+      `jogadores_conectados` e não `participants`: a sala de espera mostra quem
+      está AQUI agora. Quem fechou o navegador viraria um nome fantasma, e o
+      host começaria a partida contando com alguém que já foi embora.
+      O `with` resolve a consulta uma vez só — a propriedade devolve um
+      queryset novo a cada acesso, e sem isto o contador, a lista, o botão e o
+      aviso seriam quatro consultas ao banco.
+      {% endcomment %}
+      {% with conectados=partida.jogadores_conectados %}
       <div class="flex items-baseline justify-between">
         <h2 class="font-semibold text-neutral">Jogadores</h2>
         <span id="contador" class="badge badge-secondary badge-sm">
-          {{ partida.participants.count }}
+          {{ conectados|length }}
         </span>
       </div>
 
@@ -106,8 +115,8 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
       JavaScript falhasse.
       {% endcomment %}
       <ul id="lista-jogadores" class="flex flex-col gap-2
-          {% if not partida.participants.all %}hidden{% endif %}">
-        {% for jogador in partida.participants.all %}
+          {% if not conectados %}hidden{% endif %}">
+        {% for jogador in conectados %}
           <li class="flex items-center gap-2 text-sm">
             <span class="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs
                          font-semibold flex items-center justify-center shrink-0">
@@ -119,22 +128,23 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
       </ul>
 
       <p id="sala-vazia" class="text-sm text-neutral/50 py-4 text-center
-         {% if partida.participants.all %}hidden{% endif %}">
+         {% if conectados %}hidden{% endif %}">
         Ninguém entrou ainda.
       </p>
 
       <div class="border-t border-base-300 pt-4 flex flex-col gap-2">
         <button id="btn-iniciar" class="btn btn-primary w-full
-                {% if not partida.participants.exists %}btn-disabled{% endif %}"
-                {% if not partida.participants.exists %}aria-disabled="true"{% endif %}>
+                {% if not conectados %}btn-disabled{% endif %}"
+                {% if not conectados %}aria-disabled="true"{% endif %}>
           Iniciar jogo
         </button>
         <p id="aviso-sem-jogador" class="text-xs text-neutral/50 text-center
-           {% if partida.participants.exists %}hidden{% endif %}">
+           {% if conectados %}hidden{% endif %}">
           Liberado quando houver pelo menos um jogador.
         </p>
 
       </div>
+      {% endwith %}
     </div>
   </div>
 </div>
@@ -158,12 +168,12 @@ uma partida em andamento.
     <p class="py-4 text-sm text-neutral/70">
       A sala <strong>{{ partida.pin }}</strong> será fechada e ninguém mais poderá
       entrar com esse PIN.
-      {% if partida.participants.exists %}
-        {% with total=partida.participants.count %}
+      {% with total=partida.jogadores_conectados|length %}
+        {% if total %}
           {% if total == 1 %}1 jogador está{% else %}{{ total }} jogadores estão{% endif %}
           na sala esperando.
-        {% endwith %}
-      {% endif %}
+        {% endif %}
+      {% endwith %}
       Esta ação não pode ser desfeita.
     </p>
     <div class="modal-action">

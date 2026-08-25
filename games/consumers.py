@@ -74,6 +74,11 @@ class GameConsumer(AsyncWebsocketConsumer):
         # declarar outro mandando um id pelo socket.
         self.participante_pk = await self._identificar_jogador()
 
+        # Marca presenca ANTES de qualquer transmissao, senao o proprio
+        # recem-chegado sairia da lista de jogadores que ele acabou de acionar.
+        if self.participante_pk is not None:
+            await self._marcar_conexao(True)
+
         # channel_name e o endereco unico desta conexao, gerado pelo Channels.
         await self.channel_layer.group_add(self.grupo, self.channel_name)
         await self.accept()
@@ -118,7 +123,30 @@ class GameConsumer(AsyncWebsocketConsumer):
         # getattr porque connect() pode ter fechado antes de definir o grupo.
         grupo = getattr(self, 'grupo', None)
         if grupo:
+            # Sai do grupo ANTES de avisar os outros: nao faz sentido mandar
+            # mensagem para um socket que esta fechando.
             await self.channel_layer.group_discard(grupo, self.channel_name)
+
+        if getattr(self, 'participante_pk', None) is None:
+            # Host ou visitante: nao ocupa vaga na sala, nada a anunciar.
+            return
+
+        await self._marcar_conexao(False)
+
+        status = await self._status_partida()
+        if status == GameSession.Status.WAITING:
+            # Some da sala de espera. Sem isto o host veria um nome que nao
+            # esta mais la e comecaria a partida contando com ele.
+            await self._transmitir_lobby()
+        elif status == GameSession.Status.ACTIVE:
+            # O denominador de "X de Y responderam" acabou de diminuir.
+            await self._transmitir_contagem()
+            # E o ponto do passo: se quem faltava responder foi justamente quem
+            # saiu, a rodada nao tem mais o que esperar. Antes disto a sala
+            # ficava parada ate o cronometro estourar — que funcionava, mas
+            # fazia todo mundo esperar por alguem que ja tinha ido embora.
+            if await self._todos_responderam():
+                await self._revelar()
 
     async def receive(self, text_data=None, bytes_data=None):
         try:
@@ -415,7 +443,9 @@ class GameConsumer(AsyncWebsocketConsumer):
         if partida is None or partida.status != GameSession.Status.WAITING:
             # Ja comecou (dois cliques, ou duas abas do host) — nao reinicia.
             return None
-        if not partida.participants.exists():
+        if not partida.jogadores_conectados.exists():
+            # Conectados, nao "ja passaram por aqui": comecar com a sala vazia
+            # daria uma partida que ninguem pode responder.
             return None
         partida.iniciar()
         return partida.payload_pergunta()
@@ -427,8 +457,28 @@ class GameConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def _listar_jogadores(self):
+        # So os conectados. A sala de espera e uma foto de quem esta AQUI
+        # agora; quem fechou o navegador viraria um nome fantasma que o host
+        # ficaria esperando.
         return list(
-            Participant.objects.filter(session_id=self.partida_pk)
+            Participant.objects.filter(session_id=self.partida_pk, connected=True)
             .order_by('joined_at')
             .values_list('nickname', flat=True)
+        )
+
+    @database_sync_to_async
+    def _marcar_conexao(self, presente):
+        # update() e nao save(): grava so esta coluna, numa consulta, sem ler o
+        # objeto antes. Duas conexoes mexendo no mesmo participante nao se
+        # sobrescrevem em outros campos (o score, por exemplo).
+        Participant.objects.filter(pk=self.participante_pk).update(
+            connected=presente
+        )
+
+    @database_sync_to_async
+    def _status_partida(self):
+        return (
+            GameSession.objects.filter(pk=self.partida_pk)
+            .values_list('status', flat=True)
+            .first()
         )

@@ -74,7 +74,7 @@ de tela sem reabrir o WebSocket.
         <p class="text-xs text-neutral/50 mt-1">
           PIN {{ partida.pin }} ·
           <span id="contagem">
-            {% with total=partida.participants.count %}
+            {% with total=partida.jogadores_conectados|length %}
               {% if total == 1 %}1 jogador{% else %}{{ total }} jogadores{% endif %}
             {% endwith %}
           </span>
