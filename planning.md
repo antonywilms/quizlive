@@ -454,7 +454,7 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
       - Página de histórico do host: lista de partidas passadas com ranking
       - Página de estatísticas por partida: acertos por pergunta, pontuação
 
-- [ ] Passo 13 — Polimento e UX  ← em andamento
+- [x] Passo 13 — Polimento e UX (concluído)
       Fechar as pontas antes do deploy. Sub-passos:
       - [x] 13a — Desconexão do jogador (concluído)
             `Participant.connected`, escrito quando o socket abre e fecha.
@@ -484,9 +484,38 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
             de `request`, e `user` só dentro de `{% if %}`.
             As mensagens do lado do jogador (PIN errado, apelido repetido,
             partida encerrada) já eram amigáveis desde os passos 10 e 11.
-      - [ ] 13c — Auditoria de responsividade + collectstatic testado  ← próximo
-            Já apareceu um aviso a resolver aqui: rodando com DEBUG=False sai
-            `No directory at: staticfiles/`.
+      - [x] 13c — Auditoria de responsividade + collectstatic (concluído)
+            collectstatic roda limpo com as settings de PRODUÇÃO (127 arquivos,
+            381 pós-processados) e `staticfiles/` entrou no .gitignore.
+            `check --deploy` limpo, fora dois avisos que são escolha declarada.
+            requirements.txt reconvertido de UTF-16 para UTF-8 sem BOM; confere
+            exatamente com o `pip freeze`.
+
+            Três bugs que só apareceriam no deploy, achados testando de verdade:
+            1. `STORAGES` substituía o dicionário inteiro e apagava o `default`.
+               Qualquer upload (Quiz.cover, Question.image) estouraria.
+            2. `SECURE_SSL_REDIRECT` sem `SECURE_PROXY_SSL_HEADER` = laço
+               infinito atrás do proxy do Railway. Demonstrado com teste, não
+               suposto.
+            3. HSTS ausente. Posto em 3600s, para subir depois do deploy.
+
+            Responsividade medida em 12 telas com scrollWidth vs clientWidth.
+            Quatro problemas reais, todos corrigidos e remedidos:
+            - estatísticas: +121px a 360. Item de grid com `min-width: auto` se
+              recusando a encolher. `min-w-0` nos dois filhos.
+            - lista de perguntas: o +3px escondia o pior — texto colapsado em
+              uma palavra por linha, porque os botões dividiam a linha.
+              `flex-wrap` + `basis-40` + `ml-auto`.
+            - landing: +46px. A barra de topo cortava justamente o "Criar
+              conta". "Tenho um PIN" escondido no celular (o herói já tem a
+              mesma ação) e convertido de `btn-ghost` para link, seguindo a
+              convenção de botões.
+            - sala do host: PIN gigante estourando — e só com certos dígitos,
+              porque a Inter usa algarismos proporcionais. `tabular-nums` +
+              tamanho menor no celular. Reverificado com o PIN 888888 fixo.
+
+            O que NÃO foi feito: o Tailwind continua sendo build de navegador
+            (CDN). Trocar por build de verdade é decisão maior, para depois.
 
 - [ ] Passo 14 — Login social e confirmação de e-mail
       Pedido em 11/08/2026. Entra ANTES do deploy, que fica por último.

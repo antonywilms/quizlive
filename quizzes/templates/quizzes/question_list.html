@@ -24,7 +24,8 @@
     </p>
   </div>
 
-  <div class="flex gap-2">
+  {# flex-wrap: os dois botões juntos passam de 340px e estouravam no celular. #}
+  <div class="flex flex-wrap gap-2">
     <a href="{% url 'quizzes:update' quiz.pk %}" class="btn btn-outline">Dados do quiz</a>
     <a href="{% url 'quizzes:question_create' quiz.pk %}" class="btn btn-primary">
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
@@ -48,7 +49,20 @@
                data-id="{{ pergunta.pk }}">
         <div class="card-body gap-4 p-5">
 
-          <div class="flex items-start gap-4">
+          {% comment %}
+          `flex-wrap` + `basis-40` no texto existe para o celular. Sem isso, a
+          alça, o número, o texto e os dois botões disputavam a mesma linha de
+          360px: sobravam uns 90px para a pergunta, e ela quebrava numa palavra
+          por linha — o card virava uma coluna ilegível.
+          Com uma largura mínima declarada para o texto, a conta não fecha na
+          linha e os BOTÕES descem, empurrados para a direita pelo `ml-auto`.
+          O valor foi medido, não chutado: `basis-56` era largo demais e fazia o
+          próprio texto descer, deixando a alça e o número sozinhos numa linha.
+          Em tela grande tudo cabe e nada desce, então não precisou de variante
+          responsiva escrita à mão — e isso importa aqui, porque o build de
+          navegador do Tailwind não gera variantes de classe do DaisyUI.
+          {% endcomment %}
+          <div class="flex flex-wrap items-start gap-4">
             <span class="alca cursor-grab active:cursor-grabbing text-neutral/30
                          hover:text-neutral/60 shrink-0 mt-1" title="Arraste para reordenar">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
@@ -64,7 +78,7 @@
               {{ pergunta.order }}
             </span>
 
-            <div class="flex-1 min-w-0">
+            <div class="flex-1 min-w-0 basis-40">
               <h2 class="font-semibold text-neutral leading-snug">{{ pergunta.text }}</h2>
               <div class="flex items-center gap-3 text-xs text-neutral/60 mt-1">
                 <span>{{ pergunta.time_limit }}s</span>
@@ -81,7 +95,7 @@
               </div>
             </div>
 
-            <div class="flex gap-2 shrink-0">
+            <div class="flex gap-2 shrink-0 ml-auto">
               <a href="{% url 'quizzes:question_update' pergunta.pk %}"
                  class="btn btn-outline btn-sm">Editar</a>
               <button type="button" class="btn btn-outline btn-error btn-sm"

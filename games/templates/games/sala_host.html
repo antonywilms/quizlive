@@ -76,7 +76,23 @@ reaberto a cada mudança, o que aconteceria se fossem páginas separadas.
     <div class="card-body items-center text-center py-10 gap-2">
       <p class="text-sm text-neutral/60">Entre em <strong>quizlive</strong> e digite o PIN</p>
 
-      <p class="text-6xl lg:text-7xl font-bold tracking-[0.2em] text-primary my-4">
+      {% comment %}
+      Três detalhes aqui, e os três foram medidos.
+
+      `text-4xl` no celular: com `text-6xl` os seis dígitos passavam de 345px e o
+      card vazava para fora da tela. O tamanho sobe a partir do `sm`, onde cabe.
+
+      `tabular-nums`: a Inter usa algarismos de largura proporcional, e o "1" é
+      bem mais estreito que o "8". Sem isso a largura do PIN dependia de QUAIS
+      dígitos foram sorteados — um PIN 111111 cabia e um 888888 estourava, o que
+      daria um defeito intermitente, aparecendo só em algumas partidas.
+
+      `break-all`: rede de segurança. Se um dia a fonte não carregar e a de
+      reserva for mais larga, o PIN quebra em duas linhas em vez de empurrar a
+      página inteira para o lado.
+      {% endcomment %}
+      <p class="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-[0.2em]
+                tabular-nums break-all text-primary my-4">
         {{ partida.pin }}
       </p>
 

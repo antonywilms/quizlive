@@ -22,7 +22,17 @@ drawer, que só fazem sentido para quem já está dentro do produto.
     <span class="text-xl font-bold text-primary">QuizLive</span>
 
     <div class="flex items-center gap-2">
-      <a href="{% url 'games:entrar' %}" class="btn btn-ghost btn-sm">Tenho um PIN</a>
+      {% comment %}
+      Escondido no celular: os quatro elementos não cabiam em 360px e o botão
+      "Criar conta" ficava cortado pela borda da tela — a ação mais importante da
+      página era a que sumia. Nada se perde ao escondê-lo aqui, porque o herói
+      logo abaixo tem o botão "Entrar com um PIN" em destaque.
+      Virou link e não `btn-ghost` porque botão com rótulo de texto em ghost não
+      parece clicável; como link secundário de navegação ele se explica sozinho.
+      {% endcomment %}
+      <a href="{% url 'games:entrar' %}"
+         class="hidden sm:inline-flex text-sm font-medium text-neutral/70
+                hover:text-primary px-2">Tenho um PIN</a>
       {% if user.is_authenticated %}
         <a href="{% url 'quizzes:list' %}" class="btn btn-primary btn-sm">Meus quizzes</a>
       {% else %}

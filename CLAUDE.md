@@ -121,6 +121,30 @@ participantes entram por PIN e jogam em tempo real.
   renderiza numa largura um pouco maior que a pedida e corta a imagem, então
   "conteúdo cortado" no screenshot não é overflow — medir com
   `scrollWidth` vs `clientWidth` antes de afirmar.
+  - LIMITE IMPORTANTE: `--window-size` não desce abaixo de ~481px nesta máquina,
+    nem com `--headless=new`. É um mínimo de janela do Windows. Ou seja, NÃO dá
+    para testar largura de celular (360–414px) direto.
+    Contorno que funciona: uma página-moldura com
+    `<iframe src="pagina.html" width="360">` numa janela grande, mais
+    `--allow-file-access-from-files` para o script de fora conseguir ler o
+    `contentDocument`. Aí dá para medir e tirar screenshot na largura real.
+  - O sondador por JS precisa ser leve. Percorrer todos os elementos chamando
+    `getBoundingClientRect()` estoura o `--virtual-time-budget` e o `--dump-dom`
+    devolve a página com o valor ainda por preencher. Se a saída vier
+    "pendente", é isso — não é erro de seletor.
+  - Dado que dependa de sorteio (PIN) tem que ser FIXADO no pior caso ao medir.
+    A Inter usa algarismos de largura proporcional: um PIN 111111 cabe e um
+    888888 estoura. Sem fixar, o teste passa ou falha por sorte, e o defeito
+    aparece só em algumas partidas.
+- Layout: item de CSS Grid nasce com `min-width: auto` e se RECUSA a encolher
+  abaixo da largura mínima do conteúdo. É a causa mais comum de rolagem lateral
+  aqui, e `truncate` no filho não resolve — ele corta o texto dentro da caixa,
+  mas quem decide a largura da caixa é o grid. A correção é `min-w-0` no ITEM do
+  grid. Já aconteceu na tela de estatísticas.
+  Em flex com botões ao lado de texto, o remédio é `flex-wrap` + uma largura
+  base declarada no texto (`basis-40`) + `ml-auto` nos botões: assim os botões
+  descem no celular e voltam para a linha no desktop, sem precisar de variante
+  responsiva escrita à mão (que o build de navegador do DaisyUI não geraria).
 - Formset com linhas dinâmicas (alternativas): o índice do formset é POSICIONAL
   — `options-0-text`, `options-1-text`. Esse número é o que diz ao Django a qual
   formulário o dado pertence. Depois de arrastar ou inserir uma linha, TODOS os
@@ -195,8 +219,35 @@ MinTTY; prefixar com `winpty`.
   Risco a lembrar: como o Redis não está no caminho em desenvolvimento, um erro
   de configuração dele só apareceria no primeiro deploy.
 - PowerShell 5.1 escreve UTF-8 COM BOM por padrão, e BOM quebra arquivos de
-  config lidos por outras ferramentas (já quebrou o pg_hba.conf; é a causa do
-  requirements.txt ter virado UTF-16). Ao gerar arquivos, forçar UTF-8 sem BOM.
+  config lidos por outras ferramentas (já quebrou o pg_hba.conf, e foi o que fez
+  o requirements.txt virar UTF-16 — reconvertido para UTF-8 sem BOM no passo
+  13c). Ao gerar arquivos, forçar UTF-8 sem BOM.
+
+## Produção: armadilhas que só apareceriam no deploy
+Encontradas e corrigidas no passo 13c, testando com as settings de produção.
+Todas tinham a mesma forma: o arquivo `production.py` não é carregado em
+desenvolvimento, então erro nele fica invisível até o primeiro deploy.
+- `STORAGES` SUBSTITUI o dicionário inteiro, não mescla com o padrão do Django.
+  Declarar só `staticfiles` apagava o `default`, e sem ele qualquer coisa que
+  toque em arquivo enviado (`Quiz.cover`, `Question.image`) estoura com
+  `InvalidStorageError`. Os dois precisam estar escritos ali.
+- `SECURE_SSL_REDIRECT` sem `SECURE_PROXY_SSL_HEADER` é laço infinito atrás de
+  proxy. O Railway termina o TLS no proxy e repassa em HTTP puro, avisando o
+  esquema no `X-Forwarded-Proto`. O `request.is_secure()` só consulta esse
+  cabeçalho se o ajuste existir; sem ele toda requisição parece HTTP, o Django
+  manda para HTTPS, e o site nunca abre.
+- Como testar tudo isso local, sem banco nem Redis de verdade:
+  `SECRET_KEY=x ALLOWED_HOSTS=exemplo.com REDIS_URL=redis://localhost:6379
+  DATABASE_URL=postgres://u:p@localhost:5432/x
+  DJANGO_SETTINGS_MODULE=config.settings.production python manage.py check --deploy`
+  e o mesmo prefixo com `collectstatic --noinput`.
+- `SECURE_HSTS_SECONDS` está em 3600 de propósito, não no ano que se vê por aí:
+  o prazo fica GRAVADO no navegador de quem visitou e não há como voltar atrás
+  remotamente. Subir só depois do deploy funcionando.
+- PENDÊNCIA conhecida para o deploy: o whitenoise serve `static`, não `media`, e
+  o disco do Railway é efêmero. Capas de quiz e imagens de pergunta enviadas hoje
+  não seriam servidas nem sobreviveriam a um redeploy. Decidir no Passo 15 entre
+  armazenamento de objetos (S3/R2) ou volume do Railway.
 
 ## Estado atual e próximos passos
 Ver planning.md — o roteiro e o que já foi feito vivem lá, não aqui.

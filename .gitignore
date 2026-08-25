@@ -4,3 +4,8 @@ __pycache__/
 db.sqlite3
 media/
 .env
+
+# Saida do collectstatic. E gerada, nao escrita: versionar traria arquivos do
+# admin do Django com hash no nome, que mudam a cada atualizacao do framework e
+# sujam todo diff. Quem gera em producao e o build do Railway.
+staticfiles/

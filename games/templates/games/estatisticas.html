@@ -41,10 +41,19 @@
   {% endfor %}
 </div>
 
+{% comment %}
+`min-w-0` nos dois filhos não é enfeite: item de grid nasce com
+`min-width: auto`, e isso significa que ele se RECUSA a encolher abaixo da
+largura mínima do próprio conteúdo. Sem essa classe, o texto das alternativas
+(que é `truncate`, portanto `white-space: nowrap`) empurrava a coluna para 466px
+num celular de 360px, e a página inteira ganhava rolagem lateral.
+O `truncate` da alternativa sozinho não resolve: ele corta o texto DENTRO da
+caixa, mas quem decide a largura da caixa é o grid acima.
+{% endcomment %}
 <div class="grid gap-6 lg:grid-cols-3">
 
   {# ── Desempenho por pergunta ───────────────────────────────────────────── #}
-  <div class="lg:col-span-2 flex flex-col gap-4">
+  <div class="lg:col-span-2 min-w-0 flex flex-col gap-4">
     <h2 class="font-semibold text-neutral">Desempenho por pergunta</h2>
 
     {% for pergunta in perguntas %}
@@ -116,7 +125,7 @@
   </div>
 
   {# ── Classificação final ───────────────────────────────────────────────── #}
-  <div class="card bg-base-100 border border-base-300 shadow-sm h-fit">
+  <div class="card bg-base-100 border border-base-300 shadow-sm h-fit min-w-0">
     <div class="card-body gap-3">
       <h2 class="font-semibold text-neutral">Classificação final</h2>
 
