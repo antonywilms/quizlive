@@ -158,21 +158,41 @@
 
         <div class="px-4 py-4 border-t border-base-300">
           <div class="flex items-center gap-3">
-            <div class="avatar placeholder">
-              <div class="bg-primary text-primary-content rounded-full w-8">
-                <span class="text-sm font-semibold">{{ user.email|first|upper }}</span>
+            {% comment %}
+            Mostra o nome, com reserva para o username. first_name e last_name
+            são opcionais no AbstractUser, e contas antigas (ou criadas pelo
+            admin) podem não ter nenhum — sem a reserva, a barra ficaria em
+            branco. O e-mail saiu daqui: é longo, sempre truncava, e não é o que
+            identifica a pessoa para ela mesma. Fica no title, ao passar o mouse.
+            {% endcomment %}
+            {% with exibicao=user.get_full_name|default:user.username %}
+              <div class="avatar placeholder">
+                <div class="bg-primary text-primary-content rounded-full w-8">
+                  <span class="text-sm font-semibold">{{ exibicao|first|upper }}</span>
+                </div>
               </div>
-            </div>
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-medium text-neutral truncate">{{ user.email }}</p>
-            </div>
-            <a href="{% url 'logout' %}" class="btn btn-ghost btn-xs text-error" title="Sair">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                   stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                      d="M8.25 9V5.25A2.25 2.25 0 0 1 10.5 3h6a2.25 2.25 0 0 1 2.25 2.25v13.5A2.25 2.25 0 0 1 16.5 21h-6a2.25 2.25 0 0 1-2.25-2.25V15M12 9l3 3m0 0-3 3m3-3H2.25" />
-              </svg>
-            </a>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-neutral truncate"
+                   title="{{ user.email }}">{{ exibicao }}</p>
+              </div>
+            {% endwith %}
+            {% comment %}
+            Sair é um FORM com POST, não um link. O LogoutView do Django 5 não
+            aceita mais GET — sair muda o estado do servidor, e como link
+            bastaria um pré-carregamento do navegador, ou uma imagem apontando
+            para essa URL numa outra página, para deslogar a pessoa sem que ela
+            clicasse em nada. Com <a> o resultado é 405 Method Not Allowed.
+            {% endcomment %}
+            <form method="post" action="{% url 'logout' %}" class="shrink-0">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-ghost btn-xs text-error" title="Sair">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                     stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M8.25 9V5.25A2.25 2.25 0 0 1 10.5 3h6a2.25 2.25 0 0 1 2.25 2.25v13.5A2.25 2.25 0 0 1 16.5 21h-6a2.25 2.25 0 0 1-2.25-2.25V15M12 9l3 3m0 0-3 3m3-3H2.25" />
+                </svg>
+              </button>
+            </form>
           </div>
         </div>
 

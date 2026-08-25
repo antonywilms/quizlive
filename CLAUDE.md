@@ -138,6 +138,12 @@ participantes entram por PIN e jogam em tempo real.
   3. NÃO escrever `order` na linha vazia do fim. Mexer nela faz o `has_changed()`
      do Django virar verdadeiro, o formulário deixa de ser "extra não tocado" e
      passa a exigir o texto — a linha automática quebraria a validação.
+- Sair da conta é FORM com POST, nunca link. O `LogoutView` do Django 5 não
+  aceita mais GET: sair muda o estado do servidor, e como link bastaria um
+  pré-carregamento do navegador — ou uma `<img>` apontando para a URL numa
+  página qualquer — para deslogar a pessoa sem clique nenhum. Com `<a>` o
+  resultado é `405 Method Not Allowed`. A mesma regra vale para qualquer ação
+  que muda estado: criar partida, encerrar, apagar.
 - Botão com rótulo de texto nunca usa `btn-ghost` — vira texto solto e não parece
   clicável. Ghost só para botão de ícone dentro de barra (hambúrguer, sair).
   Ação primária: `btn-primary`. Secundária: `btn-outline`. Destrutiva:
