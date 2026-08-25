@@ -1,0 +1,48 @@
+{% extends "base_login.html" %}
+
+{% block title %}Criar conta — QuizLive{% endblock %}
+
+{% block content %}
+<div class="w-full max-w-sm">
+  <div class="text-center mb-6">
+    <a href="{% url 'landing' %}" class="text-3xl font-bold text-primary">QuizLive</a>
+    <p class="text-sm text-neutral/60 mt-1">Crie sua conta de apresentador</p>
+  </div>
+
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-4">
+      <form method="post" novalidate class="flex flex-col gap-4">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-error">
+            {% for erro in form.non_field_errors %}<span>{{ erro }}</span>{% endfor %}
+          </div>
+        {% endif %}
+
+        {% for campo in form %}
+          <div class="form-control">
+            <label class="label" for="{{ campo.id_for_label }}">
+              <span class="label-text font-medium">{{ campo.label }}</span>
+            </label>
+            {{ campo }}
+            {% if campo.help_text %}
+              <span class="text-xs text-neutral/50 mt-1">{{ campo.help_text|safe }}</span>
+            {% endif %}
+            {% for erro in campo.errors %}
+              <span class="text-sm text-error mt-1">{{ erro }}</span>
+            {% endfor %}
+          </div>
+        {% endfor %}
+
+        <button type="submit" class="btn btn-primary w-full">Criar conta</button>
+      </form>
+    </div>
+  </div>
+
+  <p class="text-center text-sm text-neutral/60 mt-4">
+    Já tem conta?
+    <a href="{% url 'login' %}" class="link link-primary">Entrar</a>
+  </p>
+</div>
+{% endblock %}

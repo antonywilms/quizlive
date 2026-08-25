@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="quizlive">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuizLive — treinamento de equipe que a sala inteira joga junto</title>
+  <meta name="description"
+        content="Crie quizzes ao vivo, projete o PIN e veja sua equipe responder pelo celular em tempo real. Ideal para treinar times de vendas.">
+
+  {% include "_head_css.html" %}
+</head>
+
+<body class="bg-base-100">
+
+{% comment %}
+A landing não estende base.html de propósito: aquele template traz a sidebar e o
+drawer, que só fazem sentido para quem já está dentro do produto.
+{% endcomment %}
+
+<header class="sticky top-0 z-30 bg-base-100/90 backdrop-blur border-b border-base-300">
+  <nav class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+    <span class="text-xl font-bold text-primary">QuizLive</span>
+
+    <div class="flex items-center gap-2">
+      <a href="{% url 'games:entrar' %}" class="btn btn-ghost btn-sm">Tenho um PIN</a>
+      {% if user.is_authenticated %}
+        <a href="{% url 'quizzes:list' %}" class="btn btn-primary btn-sm">Meus quizzes</a>
+      {% else %}
+        <a href="{% url 'login' %}" class="btn btn-outline btn-sm">Entrar</a>
+        <a href="{% url 'accounts:cadastro' %}" class="btn btn-primary btn-sm">Criar conta</a>
+      {% endif %}
+    </div>
+  </nav>
+</header>
+
+{# ── Hero ─────────────────────────────────────────────────────────────────── #}
+<section class="max-w-6xl mx-auto px-4 py-16 lg:py-24 grid gap-12 lg:grid-cols-2 items-center">
+  <div>
+    <span class="badge badge-secondary badge-lg mb-4">Tempo real, sem instalar nada</span>
+
+    <h1 class="text-4xl lg:text-5xl font-bold text-neutral leading-tight">
+      Treinamento que a sala inteira
+      <span class="text-primary">joga junto</span>
+    </h1>
+
+    <p class="text-lg text-neutral/70 mt-5 leading-relaxed">
+      Você projeta a pergunta. Sua equipe responde pelo celular. O placar aparece
+      na hora, e no fim você sabe exatamente qual assunto o time ainda não domina.
+    </p>
+
+    <div class="flex flex-wrap gap-3 mt-8">
+      {% if user.is_authenticated %}
+        <a href="{% url 'quizzes:list' %}" class="btn btn-primary btn-lg">
+          Ir para meus quizzes
+        </a>
+      {% else %}
+        <a href="{% url 'accounts:cadastro' %}" class="btn btn-primary btn-lg">
+          Criar conta grátis
+        </a>
+      {% endif %}
+      <a href="{% url 'games:entrar' %}" class="btn btn-outline btn-lg">
+        Entrar com um PIN
+      </a>
+    </div>
+
+    <p class="text-xs text-neutral/50 mt-4">
+      Os participantes não precisam de conta — só do PIN e de um apelido.
+    </p>
+  </div>
+
+  {% comment %}
+  Simulação da tela do jogo em vez de uma imagem: mostra o produto de verdade,
+  não envelhece quando a interface muda, e não pesa no carregamento.
+  {% endcomment %}
+  <div class="relative">
+    <div class="card bg-base-100 border border-base-300 shadow-xl">
+      <div class="card-body gap-4">
+        <div class="flex items-center justify-between text-xs text-neutral/60">
+          <span>Pergunta 2 de 5</span>
+          <span class="font-semibold text-primary">18s</span>
+        </div>
+        <h2 class="text-xl font-bold text-neutral text-center py-2">
+          Qual o prazo de entrega da Torre Aurora?
+        </h2>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <span class="rounded-lg p-3 text-white text-sm font-medium bg-primary">Dezembro de 2026</span>
+          <span class="rounded-lg p-3 text-white text-sm font-medium bg-secondary">Junho de 2027</span>
+          <span class="rounded-lg p-3 text-white text-sm font-medium bg-accent">Março de 2028</span>
+          <span class="rounded-lg p-3 text-white text-sm font-medium bg-neutral">Ainda não definido</span>
+        </div>
+        <p class="text-center text-xs text-neutral/60">7 de 9 responderam</p>
+
+        {% comment %}
+        O placar fica DENTRO do mock, e não num cartão flutuante sobreposto: a
+        primeira versão flutuava e cobria uma das alternativas em telas médias.
+        Aqui ele acompanha o card em qualquer largura, sem caso especial.
+        {% endcomment %}
+        <div class="border-t border-base-300 pt-3 flex flex-col gap-2">
+          <p class="text-xs text-neutral/50">Placar parcial</p>
+          <div class="flex items-center justify-between text-sm">
+            <span class="flex items-center gap-2"><span>🏆</span> Ana Paula</span>
+            <span class="font-bold text-neutral">2886</span>
+          </div>
+          <div class="flex items-center justify-between text-sm text-neutral/70">
+            <span class="flex items-center gap-2"><span>🥈</span> Carla</span>
+            <span class="font-semibold">2656</span>
+          </div>
+          <div class="flex items-center justify-between text-sm text-neutral/70">
+            <span class="flex items-center gap-2"><span>🥉</span> Bruno</span>
+            <span class="font-semibold">1892</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ── Como funciona ────────────────────────────────────────────────────────── #}
+<section class="bg-base-200 py-16 lg:py-20">
+  <div class="max-w-6xl mx-auto px-4">
+    <h2 class="text-3xl font-bold text-neutral text-center">Como funciona</h2>
+    <p class="text-neutral/60 text-center mt-2">Três passos, nenhum download.</p>
+
+    <div class="grid gap-6 md:grid-cols-3 mt-12">
+      {% for numero, titulo, texto in passos %}
+        <div class="card bg-base-100 border border-base-300 shadow-sm">
+          <div class="card-body gap-3">
+            <span class="w-10 h-10 rounded-full bg-primary text-primary-content
+                         font-bold flex items-center justify-center">{{ numero }}</span>
+            <h3 class="font-semibold text-neutral text-lg">{{ titulo }}</h3>
+            <p class="text-sm text-neutral/70 leading-relaxed">{{ texto }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# ── Recursos ─────────────────────────────────────────────────────────────── #}
+<section class="max-w-6xl mx-auto px-4 py-16 lg:py-20">
+  <h2 class="text-3xl font-bold text-neutral text-center">O que você ganha</h2>
+
+  <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 mt-12">
+    {% for icone, titulo, texto in recursos %}
+      <div class="card bg-base-100 border border-base-300 shadow-sm hover:shadow-md
+                  transition-shadow">
+        <div class="card-body gap-3">
+          <span class="text-3xl">{{ icone }}</span>
+          <h3 class="font-semibold text-neutral">{{ titulo }}</h3>
+          <p class="text-sm text-neutral/70 leading-relaxed">{{ texto }}</p>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# ── Para quem ────────────────────────────────────────────────────────────── #}
+<section class="bg-base-200 py-16 lg:py-20">
+  <div class="max-w-6xl mx-auto px-4">
+    <h2 class="text-3xl font-bold text-neutral text-center">Onde isso é usado</h2>
+
+    <div class="grid gap-6 md:grid-cols-3 mt-12">
+      {% for titulo, texto in aplicacoes %}
+        <div class="rounded-xl border border-base-300 bg-base-100 p-6">
+          <h3 class="font-semibold text-neutral">{{ titulo }}</h3>
+          <p class="text-sm text-neutral/70 mt-2 leading-relaxed">{{ texto }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# ── Chamada final ────────────────────────────────────────────────────────── #}
+<section class="max-w-4xl mx-auto px-4 py-16 lg:py-24 text-center">
+  <h2 class="text-3xl lg:text-4xl font-bold text-neutral">
+    Seu próximo treinamento pode ser hoje
+  </h2>
+  <p class="text-neutral/70 mt-4 max-w-xl mx-auto">
+    Monte um quiz em minutos e descubra, na mesma reunião, o que a equipe
+    realmente sabe.
+  </p>
+  <div class="flex flex-wrap gap-3 justify-center mt-8">
+    {% if user.is_authenticated %}
+      <a href="{% url 'quizzes:list' %}" class="btn btn-primary btn-lg">Ir para meus quizzes</a>
+    {% else %}
+      <a href="{% url 'accounts:cadastro' %}" class="btn btn-primary btn-lg">Criar conta grátis</a>
+      <a href="{% url 'login' %}" class="btn btn-outline btn-lg">Já tenho conta</a>
+    {% endif %}
+  </div>
+</section>
+
+<footer class="border-t border-base-300">
+  <div class="max-w-6xl mx-auto px-4 py-8 flex flex-wrap items-center justify-between gap-4">
+    <span class="font-bold text-primary">QuizLive</span>
+    <div class="flex items-center gap-4 text-sm text-neutral/60">
+      <a href="{% url 'games:entrar' %}" class="hover:text-primary">Tenho um PIN</a>
+      <a href="{% url 'login' %}" class="hover:text-primary">Entrar</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

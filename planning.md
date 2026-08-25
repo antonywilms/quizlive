@@ -557,16 +557,26 @@ Descartado de propósito (era do antigo e não deve voltar):
   entregava o banco inteiro por URL, e não faz sentido com Postgres gerenciado.
 - Atualizar produção copiando arquivos na mão. O `git push` → Railway substitui.
 
-## Landing e cadastro (decidido em 07/08/2026, a fazer depois do Passo 12)
-A landing saiu de "deixado para depois": hoje a raiz `/` devolve 404, que é a
-primeira coisa que qualquer visitante encontra.
-- Página de apresentação em `/`, moderna e responsiva, com os pontos fortes e
-  aplicações do produto.
-- Quem já está logado VÊ a landing mesmo assim; o botão principal muda para
-  "Ir para meus quizzes". Assim dá para mostrá-la a alguém sem sair da conta.
-- CADASTRO entra junto: hoje só existem login, logout e recuperação de senha, e
-  contas são criadas pelo admin. Um botão "Criar conta" que não leva a lugar
-  nenhum tornaria a página uma vitrine falsa.
+## Landing e cadastro — CONCLUÍDO em 07/08/2026
+A landing saiu de "deixado para depois": a raiz `/` devolvia 404, que era a
+primeira coisa que qualquer visitante encontrava.
+- `/` com apresentação, "como funciona", recursos, aplicações e chamada final.
+  Não estende base.html: aquele traz a sidebar, que só faz sentido para quem já
+  está dentro do produto. O conteúdo em laço vem da view, não escrito no
+  template, senão mudar o desenho exigiria mexer em cada bloco copiado.
+- O mock da tela do jogo é HTML de verdade, não imagem: mostra o produto, não
+  envelhece quando a interface muda e não pesa no carregamento. O placar ficou
+  DENTRO do card — a primeira versão flutuava por cima e cobria uma alternativa
+  em telas médias.
+- Quem está logado vê a landing normalmente, com o botão virando "Ir para meus
+  quizzes" e sem oferta de criar conta.
+- CADASTRO em `/criar-conta/`, herdando de UserCreationForm: confere as duas
+  senhas, roda os validadores do settings e grava o hash. E-mail obrigatório e
+  único (o AbstractUser não põe unique nele, e sem isso a recuperação de senha
+  ficaria ambígua). Entra logado direto — pedir para entrar depois seria repetir
+  a senha recém-digitada. Quem já está logado é redirecionado.
+- Verificado: 36 checks, incluindo senha fraca, senhas diferentes, usuário e
+  e-mail repetidos, e a senha nunca sendo gravada em texto.
 
 ## Deixado para depois (de propósito)
 Cobrança/assinaturas, organizações/times, papéis e permissões.
