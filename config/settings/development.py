@@ -5,7 +5,7 @@ SECRET_KEY = config('SECRET_KEY')
 DEBUG = True
 ALLOWED_HOSTS = ['localhost', '127.0.0.1']
 
-# Camada EM MEMORIA de propósito. O Redis não roda na máquina de
+# Camada EM MEMORIA de propósito: o Redis não roda na máquina de
 # desenvolvimento (ver CLAUDE.md).
 #
 # O que isso significa na prática: o "mural" que uma conexão WebSocket usa para

@@ -32,9 +32,9 @@
 
 ## Máquina atual (migração em 29/07/2026)
 
-Troca de computador. Nada de dados foi
-migrado (não havia nada importante — sem partidas nem usuários reais). O
-ambiente foi reconstruído do zero a partir do repositório.
+Troca de computador. Nada de dados foi migrado (não havia nada importante — sem
+partidas nem usuários reais). O ambiente foi reconstruído do zero a partir do
+repositório.
 
 Regra deste ambiente: **nada que dependa de instalador ou de serviço do
 Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
@@ -564,9 +564,10 @@ cor primária roxa/violeta, cards com sombra suave, muito espaço em branco.
   CSS sem cascade layer e por isso o preflight dele sobrescrevia os componentes
   do DaisyUI 5, que vivem em `@layer daisyui`. Ver CLAUDE.md.
 - **DaisyUI 5** por cima do Tailwind — tema customizado com a paleta Monday
-- **HTMX** para interações sem page reload na gestão (listas, formulários)
-- **Alpine.js** para estado local leve (abrir/fechar modais, tabs)
-- **JS puro** para a tela do jogo ao vivo (WebSocket, cronômetro, animações)
+- **JS puro** para a tela do jogo ao vivo (WebSocket, cronômetro) e para as
+  interações da gestão (fetch, `<dialog>` nativo); **SortableJS** para arrastar
+- **HTMX** e **Alpine.js** estavam previstos e ainda não entraram: o passo 8.4c
+  (HTMX na edição inline) foi adiado
 
 ### Paleta de cores (tema DaisyUI customizado)
 - Primary: #6C5FC7 (roxo Monday)
@@ -584,7 +585,7 @@ cor primária roxa/violeta, cards com sombra suave, muito espaço em branco.
 
 ### Duas "faces" da UI
 1. **Gestão (host logado)**: Monday-style puro — sidebar, cards, tabelas,
-   formulários inline com HTMX. Parece um SaaS profissional.
+   formulários em página própria. Parece um SaaS profissional.
 2. **Jogo ao vivo (host projetando + jogadores no celular)**: mesma paleta,
    mas elementos maiores, contraste elevado, animações de entrada para as
    opções de resposta. Legível em projetor e em tela pequena.

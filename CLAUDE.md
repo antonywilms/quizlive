@@ -23,8 +23,10 @@ participantes entram por PIN e jogam em tempo real.
 - Python + Django 5.2 LTS, servido por ASGI.
 - Tempo real: Django Channels + Redis (push por WebSocket, nada de polling).
 - Banco: PostgreSQL (produção e local).
-- UI de gestão: templates Django + Tailwind + HTMX/Alpine.
-- Jogo ao vivo: JS leve no front (abordagem híbrida).
+- UI de gestão: templates Django + Tailwind v4 + DaisyUI 5, com JS puro e
+  SortableJS nas interações. HTMX e Alpine estavam previstos e ainda não
+  entraram (ver passo 8.4c no planning.md).
+- Jogo ao vivo: JS puro no front, falando com o servidor por WebSocket.
 - Deploy: Railway, publicação automática via git push.
 
 ## Arquitetura em uma olhada
@@ -187,14 +189,15 @@ MinTTY; prefixar com `winpty`.
 - Ativar ambiente: `source /c/venvs/quizlive/Scripts/activate`
   (sem `.ps1` — aquele é o ativador do PowerShell)
 - Equivalente no PowerShell: `C:\venvs\quizlive\Scripts\Activate.ps1`
-  O venv fica FORA do repo de propósito: o projeto vive numa pasta sincronizada com a nuvem, e
-  sincronizar as ~20 mil arquivos de um venv deixa o pip lento e pode travar
-  arquivos no meio da instalação.
+  O venv fica FORA do repo de propósito: o projeto vive numa pasta sincronizada
+  com a nuvem, e sincronizar os ~20 mil arquivos de um venv deixa o pip lento e
+  pode travar arquivos no meio da instalação.
 - Python do projeto: 3.13 (igual ao `.python-version` / Railway).
 - Subir o Postgres: `/c/pgsql/bin/pg_ctl -D /c/pgdata -l /c/pgdata/server.log start`
   Parar: `/c/pgsql/bin/pg_ctl -D /c/pgdata stop`
   NAO é serviço do Windows — não sobe sozinho no boot, precisa desse comando a
-  cada sessão. Foi instalado pelos binários .zip do EDB sem o instalador (que registraria um serviço do Windows). Binários em C:\pgsql, dados em C:\pgdata.
+  cada sessão. Foi instalado pelos binários .zip do EDB, sem o instalador (que
+  registraria um serviço do Windows). Binários em C:\pgsql, dados em C:\pgdata.
 - Atalho para tudo: `bash dev.sh` — sobe o Postgres se preciso, ativa o venv,
   confere o channel layer e roda o servidor. Criado porque esquecer de subir o
   Postgres dá um `connection timeout expired` no runserver que parece erro de
@@ -203,7 +206,8 @@ MinTTY; prefixar com `winpty`.
 - Migrar: `python manage.py makemigrations` e `python manage.py migrate`
 
 ## Restrições desta máquina
-- Nada de instalador nem de serviço do Windows neste ambiente. Preferir binários portáteis / instalação por usuário.
+- Nada de instalador nem de serviço do Windows neste ambiente. Preferir binários
+  portáteis / instalação por usuário.
 - Redis local está DESCARTADO nesta máquina. Memurai e WSL dependem de
   instalador, e os binários portáteis do Redis 7.4 (build msys2) não rodam a
   partir do Git Bash aqui: o sintoma é
