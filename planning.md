@@ -517,6 +517,47 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
             O que NÃO foi feito: o Tailwind continua sendo build de navegador
             (CDN). Trocar por build de verdade é decisão maior, para depois.
 
+- [ ] Passo 13d — Testes automatizados (pedido em 18/11/2026, antes do Passo 14)
+      Até aqui cada passo foi conferido à mão, e nada disso ficava guardado. Os
+      testes guardam essas conferências e rodam a cada push. Ferramentas: o
+      executor de testes do próprio Django e o `WebsocketCommunicator` do
+      Channels, que já vêm instalados; nenhuma dependência nova no app.
+      Rodar: `python manage.py test` (precisa do Postgres no ar; o usuário do
+      banco precisa de CREATEDB para criar o banco de testes).
+      - [x] 1 — Pontuação e regras da partida (`games/tests/`, 59 testes)
+            Um arquivo por assunto: `test_pontuacao.py`, `test_regras.py` e
+            `test_autoridade.py`; os dados de teste saem de funções pequenas em
+            `fabricas.py`, sem fixtures JSON.
+            O relógio é controlado: `aos(segundos)` troca o `timezone.now` por
+            um instante fixo, então "responder aos 15 s" é exato e nenhum teste
+            dorme. O PIN segue a mesma ideia: o teste fixa o sorteio e força a
+            colisão em vez de contar com a sorte.
+            A autoridade do servidor tem três travas: a lista fechada de chaves
+            do payload da pergunta, uma varredura do JSON como ele sai na rede,
+            e duas partidas que só diferem em qual alternativa é a certa e
+            precisam gerar payloads idênticos.
+            A resposta duplicada é testada com `TransactionTestCase`: a defesa é
+            a constraint do banco, e dentro da transação do `TestCase` o
+            `IntegrityError` deixaria a transação inutilizável (ver item 5).
+            Achados, sem correção neste sub-passo (os testes não mudam o
+            comportamento do app):
+            - pergunta com `time_limit=0` nunca aceita resposta: a pontuação
+              trata 0 como "sem limite", mas `segundos_restantes` devolve 0 e
+              `registrar_resposta` recusa como tempo esgotado. O mínimo de 5 s
+              só existe no HTML do formulário;
+            - a checagem de resposta duplicada não tem savepoint: dentro de um
+              `transaction.atomic()` o `IntegrityError` capturado quebra a
+              transação. Hoje funciona porque o consumer roda em autocommit;
+            - docstrings desatualizadas: `registrar_resposta` ainda diz que grava
+              0 ponto, e a de `fim_partida` vem depois de uma linha de código.
+      - [ ] 2 — WebSocket: host e jogador pelo PIN, pergunta, resposta, contagem,
+            revelação e placar; o jogador não recebe a certa antes da revelação;
+            desconexão e reconexão
+      - [ ] 3 — Telas e permissões: login obrigatório; um host não abre o quiz
+            de outro
+      - [ ] 4 — CI no GitHub Actions, com um serviço de Postgres
+      - [ ] 5 — Corrigir os achados do item 1, cada um com o seu teste
+
 - [ ] Passo 14 — Login social e confirmação de e-mail
       Pedido em 11/08/2026. Entra ANTES do deploy, que fica por último.
 
