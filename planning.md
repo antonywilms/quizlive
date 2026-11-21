@@ -550,13 +550,38 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
               transação. Hoje funciona porque o consumer roda em autocommit;
             - docstrings desatualizadas: `registrar_resposta` ainda diz que grava
               0 ponto, e a de `fim_partida` vem depois de uma linha de código.
-      - [ ] 2 — WebSocket: host e jogador pelo PIN, pergunta, resposta, contagem,
-            revelação e placar; o jogador não recebe a certa antes da revelação;
-            desconexão e reconexão
+      - [x] 2 — WebSocket (`games/tests/test_consumer.py`, 39 testes; 98 no total)
+            Mensagens reais pela aplicação ASGI (`config.asgi.application`): o
+            cookie de sessão e a rota do PIN funcionam como em produção. O host
+            entra com uma sessão de `force_login`; o jogador, com a mesma sessão
+            que a `EntrarView` grava. Cobre conexão e recusa, quem pode comandar,
+            sala de espera, a pergunta como chega no socket (sem a certa, e
+            idêntica entre partidas que só diferem na certa), resposta pontuada no
+            servidor, revelação, cronômetro, avanço até o fim, desconexão e
+            reconexão.
+            `TransactionTestCase`: o consumer usa o banco por
+            `database_sync_to_async`, que fecha conexões fora do autocommit; com
+            `TestCase` a primeira consulta falha. O cronômetro é falso: o teste
+            troca o `asyncio.sleep` do consumer e decide quando o tempo acaba, então
+            nenhum teste espera 30 s. Leva uns 20 s, quase tudo no esvaziamento das
+            tabelas entre os testes.
+            Achados (para o item 5):
+            - quando o tempo acaba, o resultado pode se perder em produção:
+              `_revelar` chama `_cancelar_timer`, que cancela a própria tarefa que
+              está revelando; com o Redis, o `group_send` cede a vez antes de
+              entregar e é interrompido. A rodada fica marcada como revelada no
+              banco, ninguém recebe o resultado e as respostas são recusadas. Em
+              desenvolvimento não aparece, porque a camada em memória entrega antes
+              de ceder a vez. Corrigido primeiro, a pedido do Antony (item 5a);
+            - depois que alguém reconecta no meio da pergunta, o host continua com
+              o total antigo ("1 de 1" em vez de "1 de 2") até a próxima resposta.
+            Visitante com o PIN e sem apelido assiste sem jogar: intencional pelos
+            comentários "Host ou visitante" do consumer.
       - [ ] 3 — Telas e permissões: login obrigatório; um host não abre o quiz
             de outro
       - [ ] 4 — CI no GitHub Actions, com um serviço de Postgres
-      - [ ] 5 — Corrigir os achados do item 1, cada um com o seu teste
+      - [ ] 5 — Corrigir os achados dos itens 1 e 2, cada um com o seu teste
+            (5a, o cronômetro, vem antes dos itens 3 e 4)
 
 - [ ] Passo 14 — Login social e confirmação de e-mail
       Pedido em 11/08/2026. Entra ANTES do deploy, que fica por último.

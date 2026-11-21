@@ -12,12 +12,16 @@ nenhum resultado depende da velocidade da maquina.
 
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from importlib import import_module
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.test import Client
 from quizzes.models import AnswerOption, Question, Quiz
 
 from games.models import GameSession, Participant
+from games.views import CHAVE_JOGADOR
 
 #: Instante de referencia dos testes. O valor em si nao importa; o que importa
 #: e ser fixo, para que os tempos calculados sejam sempre os mesmos.
@@ -98,3 +102,34 @@ def criar_jogador(partida, apelido, conectado=True):
 def pontos_no_banco(participante):
     """Placar lido do banco, nao da instancia em memoria (que pode estar velha)."""
     return Participant.objects.get(pk=participante.pk).score
+
+
+# ── Sessoes, para o WebSocket ───────────────────────────────────────────────
+# O consumer nao recebe "quem e voce" pelo socket: ele le a sessao do navegador,
+# que o AuthMiddlewareStack encontra pelo cookie. Para o teste passar pelo mesmo
+# caminho, ele precisa de uma sessao de verdade gravada no banco, e estas duas
+# funcoes a criam do mesmo jeito que o site cria.
+
+
+def sessao_do_host(host):
+    """Chave de sessao de um host logado.
+
+    force_login usa o mesmo login() das telas, entao a sessao carrega tudo o
+    que o AuthMiddleware confere (id, backend e o hash da senha), sem passar
+    pelo hasher de senha.
+    """
+    cliente = Client()
+    cliente.force_login(host)
+    return cliente.cookies[settings.SESSION_COOKIE_NAME].value
+
+
+def sessao_do_jogador(participante_pk):
+    """Sessao como a EntrarView deixa: so o id do participante, na mesma chave.
+
+    Recebe o id, e nao o objeto, para o teste poder montar o cookie de um
+    participante que nao existe mais.
+    """
+    sessao = import_module(settings.SESSION_ENGINE).SessionStore()
+    sessao[CHAVE_JOGADOR] = participante_pk
+    sessao.save()
+    return sessao.session_key
