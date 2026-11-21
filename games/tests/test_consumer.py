@@ -171,10 +171,11 @@ class ConsumerTestCase(TransactionTestCase):
         # `games.consumers.asyncio` e o NOME asyncio dentro do modulo do
         # consumer. Trocar so ele nao mexe no asyncio do resto do processo — o
         # proprio WebsocketCommunicator dorme com asyncio.sleep e continua
-        # dormindo de verdade. Entram aqui as tres coisas que o consumer usa.
+        # dormindo de verdade. Entram aqui as coisas que o consumer usa.
         asyncio_do_consumer = SimpleNamespace(
             sleep=self.cronometro.sleep,
             create_task=asyncio.create_task,
+            current_task=asyncio.current_task,
             CancelledError=asyncio.CancelledError,
         )
         patcher = mock.patch('games.consumers.asyncio', asyncio_do_consumer)
@@ -828,6 +829,37 @@ class CronometroTests(ConsumerTestCase):
         self.assertTrue(await ate_que(lambda: self.cronometro.cancelados == 3))
         self.cronometro.estourar()
         await self.nada_chega(host, ana, bia)
+
+    @fecha_conexoes
+    async def test_fim_do_tempo_entrega_o_resultado_quando_a_camada_cede_a_vez(self):
+        """Regressao do item 5a: o temporizador nao pode cancelar a si mesmo.
+
+        O RedisChannelLayer de producao espera o Redis ANTES de entregar a
+        mensagem do grupo. Aqui o group_send ganha essa mesma espera. Antes da
+        correcao, o _revelar disparado pelo temporizador cancelava a propria
+        tarefa nessa espera: a rodada ficava revelada no banco e ninguem
+        recebia o resultado.
+        """
+        camada = get_channel_layer()
+        original = type(camada).group_send
+
+        async def group_send_que_espera_a_rede(self_camada, grupo, mensagem):
+            await asyncio.sleep(0)  # como o Redis: I/O antes de entregar
+            await original(self_camada, grupo, mensagem)
+
+        host, ana, bia = await self.pergunta_no_ar()
+        self.assertTrue(await ate_que(lambda: len(self.cronometro.pedidos) == 3))
+
+        with mock.patch.object(type(camada), 'group_send', group_send_que_espera_a_rede):
+            with aos(31):
+                self.cronometro.estourar()
+                resultados = [
+                    await self.receber(comunicador, 'resultado')
+                    for comunicador in (host, ana, bia)
+                ]
+
+        self.assertEqual([r['correta'] for r in resultados], [1, 1, 1])
+        self.assertEqual((await self.no_banco(self.partida)).revealed_question_index, 0)
 
 
 class AvancoEFimTests(ConsumerTestCase):

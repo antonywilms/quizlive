@@ -581,7 +581,14 @@ Windows**. Isso descartou o instalador do PostgreSQL e o Memurai.
             de outro
       - [ ] 4 — CI no GitHub Actions, com um serviço de Postgres
       - [ ] 5 — Corrigir os achados dos itens 1 e 2, cada um com o seu teste
-            (5a, o cronômetro, vem antes dos itens 3 e 4)
+            - [x] 5a — Cronômetro (feito antes dos itens 3 e 4, a pedido do Antony):
+                  `_cancelar_timer` não cancela mais a tarefa que está rodando
+                  (`asyncio.current_task()`), então o temporizador que revela não
+                  interrompe o próprio envio do resultado. O teste de regressão faz
+                  o `group_send` esperar uma volta do loop antes de entregar, como o
+                  Redis; sem a correção, nenhuma tela recebe o resultado.
+            - [ ] 5b — Os demais: pergunta com tempo 0, savepoint na resposta
+                  duplicada, total desatualizado depois de reconexão, docstrings
 
 - [ ] Passo 14 — Login social e confirmação de e-mail
       Pedido em 11/08/2026. Entra ANTES do deploy, que fica por último.

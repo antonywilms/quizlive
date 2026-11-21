@@ -276,7 +276,16 @@ class GameConsumer(AsyncWebsocketConsumer):
 
     def _cancelar_timer(self):
         tarefa = getattr(self, '_timer', None)
-        if tarefa is not None and not tarefa.done():
+        # Quando quem revela e o proprio temporizador, ele esta rodando agora e
+        # NAO pode ser cancelado: o cancelamento estouraria no proximo await, que
+        # e o group_send do resultado. Com o Redis (producao), esse envio espera
+        # a rede antes de entregar, e o resultado se perdia com a rodada ja
+        # marcada como revelada no banco (passo 13d, item 5a).
+        if (
+            tarefa is not None
+            and not tarefa.done()
+            and tarefa is not asyncio.current_task()
+        ):
             tarefa.cancel()
         self._timer = None
 
